@@ -16,6 +16,7 @@ python run_wind.py --step 6
 python run_wind.py --step 7   # sensitivity, ~1.5 min
 python run_wind.py --step 8   # LSTM, ~15 min; re-runs step 6
 python run_wind.py --step 9   # export for the wind + solar step
+python run_wind.py --step 10  # refresh the data inside web/index.html
 ```
 
 Each step stops so its output can be reviewed. Choices not yet made sit as `None` in `CONFIG` in `run_wind.py`, and any step that needs one stops instead of guessing.
@@ -38,6 +39,7 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 | 7 Sensitivity to assumptions | done |
 | 8 LSTM | done |
 | 9 Export for placement | done |
+| 10 Web calculator | done |
 
 ## Assumptions and findings so far
 
@@ -113,6 +115,16 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 - the min–max of the energy share over the 8 step-7 scenarios.
 
 It also carries the site, the period, every assumption, column definitions and caveats, ready for the combined wind + solar placement step.
+
+### Web calculator (`web/index.html`)
+
+Open the file in a browser; it needs no server. Enter sensor height, site elevation, wind shear, a vane correction and a turbine (the generic 1.5 MW or 10 kW, or your own speed/power table) with its hub height. The page recomputes:
+- energy per year, capacity factor, mean hub speed and time above cut-in;
+- the energy wind rose against direction frequency;
+- the power curve over the site's hub-speed histogram;
+- energy by month and a per-direction table, which can be copied as CSV.
+
+It holds the station record aggregated per month × sector × logged speed (counts and mean air density), so the results match the Python pipeline. With the default settings it gives 291 MWh per year and a 2.2% capacity factor, as in step 7. Other elevations rescale density with a standard-atmosphere approximation (T ≈ 297 K). The trained models are not run in the page; their test accuracy is shown for the base settings. `python run_wind.py --step 10` refreshes the embedded data after the pipeline changes.
 
 ## Limits
 

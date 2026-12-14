@@ -771,13 +771,42 @@ def step9() -> None:
     show("Wind rose export (results/wind_rose_export.json, committed; .csv copy git-ignored)", out.to_string())
 
 
+def step10() -> None:
+    """Refresh the data embedded in web/index.html (the browser calculator):
+    counts and mean air density per month x sector x logged speed, plus the
+    per-sector Weibull fits. The page computes everything else itself."""
+    import json
+    import re
+
+    f = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    months = sorted(f.index.to_period("M").unique())
+    mi = {m: i for i, m in enumerate(months)}
+    d = pd.DataFrame({"m": f.index.to_period("M").map(mi), "s": f["sector"].fillna(-1).astype(int),
+                      "v": f["wind_speed"].round(1), "r": f["rho"]})
+    g = d.groupby(["m", "s", "v"])["r"].agg(["size", "mean"]).reset_index()
+    tab = F.sector_table(f, CONFIG["n_sectors"])
+    data = {"months": [str(m) for m in months], "slots": [m.days_in_month * 48 for m in months],
+            "rec": [[int(a), int(b), float(c), int(n), round(float(r), 4)] for a, b, c, n, r in g.itertuples(index=False)],
+            "weibull": [[round(k, 4), round(a, 4)] for k, a in zip(tab["weibull_k"], tab["weibull_A"])],
+            "step_hours": CONFIG["step_hours"], "n_steps": int(len(f))}
+    page = ROOT / "web/index.html"
+    html = page.read_text(encoding="utf-8")
+    blob = json.dumps(data, separators=(",", ":"))
+    html, n = re.subn(r'(<script id="data" type="application/json">).*?(</script>)',
+                      lambda m: m.group(1) + blob + m.group(2), html, flags=re.S)
+    if n != 1:
+        sys.exit("web/index.html: data block not found")
+    page.write_text(html, encoding="utf-8")
+    show("Web calculator data refreshed", f"{len(data['rec'])} cells, {len(blob)} bytes -> web/index.html")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6, 7, 8, 9])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: step10}[args.step]()
 
 
 if __name__ == "__main__":
