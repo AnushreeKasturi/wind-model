@@ -38,10 +38,14 @@ CONFIG = {
     "site_elevation_m": 900.0,  # approximate ground elevation of the site
     "gust_sample_s": 2.5,       # Davis ISS wind update interval
     "ti_min_speed": 3.0,        # m/s, TI only computed at or above this speed
-    # --- decisions pending from the user -------------------------------
-    "sensor_height_m": None,
-    "hub_height_m": None,
-    "power_curve": None,        # None -> stop and ask; "generic_1.5MW" -> placeholder
+    # --- step 3 (user has no sensor or turbine data: ASSUMPTIONS) --------
+    "sensor_height_m": 10.0,    # ASSUMED: WMO standard height; real height unknown
+    "hub_height_m": 80.0,       # PLACEHOLDER: typical for a 1.5 MW turbine
+    "shear_alpha": 1 / 7,       # ASSUMED: power-law exponent, open terrain
+    "step_hours": 0.5,
+    # PLACEHOLDER generic 1.5 MW pitch-regulated curve (not a real turbine).
+    "power_curve": {"name": "generic 1.5 MW (PLACEHOLDER)", "rated_kw": 1500.0,
+                    "v_cut_in": 3.5, "v_rated": 12.0, "v_cut_out": 25.0},
 }
 
 DATA = ROOT / "data"
@@ -186,13 +190,99 @@ def step2() -> None:
     (RESULTS / "step2_features_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+def step3() -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    for key in ["sensor_height_m", "hub_height_m", "power_curve"]:
+        if CONFIG.get(key) is None:
+            sys.exit(f"STOP: CONFIG['{key}'] is not set. Ask the user before building the target.")
+    report = []
+    pc = CONFIG["power_curve"]
+    feat = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    tgt = F.build_energy_target(feat, CONFIG)
+    tgt.to_parquet(ROOT / "features/wind_target.parquet")
+
+    shear = F.shear_factor(CONFIG["sensor_height_m"], CONFIG["hub_height_m"], CONFIG["shear_alpha"])
+    dens = F.density_factor(feat["rho"])
+    report.append(show("ASSUMPTIONS (no sensor or turbine data was provided)", (
+        f"Sensor height {CONFIG['sensor_height_m']:g} m: ASSUMED (WMO standard), real height unknown.\n"
+        f"Hub height {CONFIG['hub_height_m']:g} m, power law alpha = {CONFIG['shear_alpha']:.3f}: "
+        f"speeds x {shear:.3f}.\n"
+        f"Density normalisation (IEC 61400-12-1): v_eff = v_hub * (rho/1.225)^(1/3), mean factor {dens.mean():.3f}.\n"
+        f"Power curve: {pc['name']}: cut-in {pc['v_cut_in']} m/s, rated {pc['rated_kw']:g} kW at "
+        f"{pc['v_rated']} m/s, cut-out {pc['v_cut_out']} m/s; cubic ramp between cut-in and rated. "
+        "NOT a manufacturer curve.\n"
+        "Direction at hub height taken equal to sensor direction (no veer).")))
+
+    n_steps = int(tgt["v_hub"].notna().sum())
+    total = tgt["energy_kwh"].sum()
+    hours = n_steps * CONFIG["step_hours"]
+    report.append(show("Target A: per-step energy (features/wind_target.parquet)", pd.Series({
+        "steps": n_steps,
+        "mean hub speed (effective), m/s": round(tgt["v_hub_eff"].mean(), 2),
+        "max hub speed (effective), m/s": round(tgt["v_hub_eff"].max(), 2),
+        "steps above cut-in": int(tgt["above_cut_in"].sum()),
+        "share of steps above cut-in, %": round(100 * tgt["above_cut_in"].mean(), 1),
+        "share of steps with zero energy, %": round(100 * (tgt["energy_kwh"] == 0).mean(), 1),
+        "total energy, MWh": round(total / 1000, 1),
+        "capacity factor, %": round(100 * total / (pc["rated_kw"] * hours), 2),
+    })))
+
+    n = CONFIG["n_sectors"]
+    stats_tab = F.sector_table(feat, n)
+    by = tgt.groupby("sector")
+    sec = pd.DataFrame({
+        "centre_deg": stats_tab["centre_deg"],
+        "steps": by.size(),
+        "share_above_cut_in_%": 100 * by["above_cut_in"].mean(),
+        "energy_kwh": by["energy_kwh"].sum(),
+    }).reindex(stats_tab.index)
+    sec["energy_share_%"] = 100 * sec["energy_kwh"] / sec["energy_kwh"].sum()
+    wb = F.weibull_sector_energy(stats_tab, CONFIG, rho=feat["rho"].mean(), n_steps=n_steps)
+    sec = sec.join(wb[["weibull_share_above_cut_in_%", "weibull_energy_kwh"]])
+    sec["weibull_energy_share_%"] = 100 * sec["weibull_energy_kwh"] / sec["weibull_energy_kwh"].sum()
+    sec["weibull_vs_measured_%"] = 100 * (sec["weibull_energy_kwh"] / sec["energy_kwh"].replace(0, np.nan) - 1)
+    report.append(show("Per sector: measured energy (A), time above cut-in, Weibull energy (B) "
+                       "[DESCRIPTIVE, all blocks; step 5 refits B on train blocks only]", sec.round(2)))
+    report.append(show("Energy in steps with no direction ('---')",
+                       round(tgt.loc[tgt["sector"].isna(), "energy_kwh"].sum(), 3)))
+    report.append(show("Totals: measured vs Weibull", pd.Series({
+        "measured (A), MWh": round(sec["energy_kwh"].sum() / 1000, 1),
+        "Weibull (B), MWh": round(sec["weibull_energy_kwh"].sum() / 1000, 1),
+    })))
+    (RESULTS / "step3_sector_energy.txt").write_text(sec.round(3).to_string(), encoding="utf-8")
+
+    curve = F.generic_power_curve(pc["rated_kw"], pc["v_cut_in"], pc["v_rated"], pc["v_cut_out"])
+    vv = np.linspace(0, 27, 541)
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+    axes[0].plot(vv, curve(vv), color="#4C78A8")
+    axes[0].hist(tgt["v_hub_eff"].dropna(), bins=np.arange(0, 27, 0.5), weights=np.full(n_steps, pc["rated_kw"] / n_steps * 4),
+                 color="#bbbbbb", label="hub speeds (scaled histogram)")
+    axes[0].set(xlabel="effective hub-height speed (m/s)", ylabel="power (kW)",
+                title=f"{pc['name']} and the site's speeds")
+    axes[0].legend(frameon=False)
+    x = np.arange(n)
+    axes[1].bar(x - 0.2, sec["energy_kwh"] / 1000, 0.4, label="measured (A)", color="#4C78A8")
+    axes[1].bar(x + 0.2, sec["weibull_energy_kwh"] / 1000, 0.4, label="Weibull (B)", color="#F58518")
+    axes[1].set_xticks(x, [f"{d:g}" for d in sec["centre_deg"]], rotation=90)
+    axes[1].set(xlabel="sector centre (deg)", ylabel="energy (MWh)", title="Energy per sector, all blocks")
+    axes[1].legend(frameon=False)
+    fig.tight_layout()
+    fig.savefig(RESULTS / "figures/step3_power_curve_and_sector_energy.png", dpi=130)
+    report.append(show("Saved", "features/wind_target.parquet\nresults/step3_sector_energy.txt\n"
+                                "results/figures/step3_power_curve_and_sector_energy.png"))
+    (RESULTS / "step3_target_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2}[args.step]()
+    {1: step1, 2: step2, 3: step3}[args.step]()
 
 
 if __name__ == "__main__":

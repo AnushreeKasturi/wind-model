@@ -1,0 +1,49 @@
+
+=== ASSUMPTIONS (no sensor or turbine data was provided) ===
+Sensor height 10 m: ASSUMED (WMO standard), real height unknown.
+Hub height 80 m, power law alpha = 0.143: speeds x 1.346.
+Density normalisation (IEC 61400-12-1): v_eff = v_hub * (rho/1.225)^(1/3), mean factor 0.954.
+Power curve: generic 1.5 MW (PLACEHOLDER): cut-in 3.5 m/s, rated 1500 kW at 12.0 m/s, cut-out 25.0 m/s; cubic ramp between cut-in and rated. NOT a manufacturer curve.
+Direction at hub height taken equal to sensor direction (no veer).
+
+=== Target A: per-step energy (features/wind_target.parquet) ===
+steps                                 16012.00
+mean hub speed (effective), m/s           3.12
+max hub speed (effective), m/s           10.93
+steps above cut-in                     4633.00
+share of steps above cut-in, %           28.90
+share of steps with zero energy, %       71.10
+total energy, MWh                       266.30
+capacity factor, %                        2.22
+
+=== Per sector: measured energy (A), time above cut-in, Weibull energy (B) [DESCRIPTIVE, all blocks; step 5 refits B on train blocks only] ===
+        centre_deg  steps  share_above_cut_in_%  energy_kwh  energy_share_%  weibull_share_above_cut_in_%  weibull_energy_kwh  weibull_energy_share_%  weibull_vs_measured_%
+sector                                                                                                                                                                      
+0              0.0    151                  0.00        0.00            0.00                          0.18                1.06                    0.00                    NaN
+1             22.5    317                  0.95       41.26            0.02                          1.46               29.06                    0.01                 -29.56
+2             45.0    440                  6.36      602.51            0.23                          9.48              519.33                    0.20                 -13.81
+3             67.5    218                 11.93      860.38            0.32                         15.64             1022.05                    0.38                  18.79
+4             90.0   2564                 79.91   186509.07           70.04                         82.46           185200.52                   69.57                  -0.70
+5            112.5    870                 66.21    36508.89           13.71                         65.46            37236.07                   13.99                   1.99
+6            135.0    200                 31.50     3351.71            1.26                         31.03             3665.76                    1.38                   9.37
+7            157.5    389                 28.02     3785.69            1.42                         34.72             3745.76                    1.41                  -1.05
+8            180.0    140                 26.43     1770.37            0.66                         33.44             1670.67                    0.63                  -5.63
+9            202.5    171                 29.82     2256.26            0.85                         33.19             2262.36                    0.85                   0.27
+10           225.0    354                 29.66     2472.55            0.93                         34.97             2597.46                    0.98                   5.05
+11           247.5    349                  7.45      309.22            0.12                         12.08              479.16                    0.18                  54.96
+12           270.0   2281                 24.99    10285.66            3.86                         32.28            10820.57                    4.06                   5.20
+13           292.5   1332                  9.76     2185.95            0.82                         12.66             1975.03                    0.74                  -9.65
+14           315.0   4047                 15.12    10746.47            4.04                         19.79            10594.50                    3.98                  -1.41
+15           337.5   2182                 11.37     4622.26            1.74                         15.08             4399.77                    1.65                  -4.81
+
+=== Energy in steps with no direction ('---') ===
+0.0
+
+=== Totals: measured vs Weibull ===
+measured (A), MWh    266.3
+Weibull (B), MWh     266.2
+
+=== Saved ===
+features/wind_target.parquet
+results/step3_sector_energy.txt
+results/figures/step3_power_curve_and_sector_energy.png

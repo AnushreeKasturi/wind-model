@@ -9,6 +9,7 @@ pip install -r requirements.txt
 # put the source workbook at data/raw/Updated_Solar_Wind_Data_Polycrystalline_1.xlsx
 python run_wind.py --step 1
 python run_wind.py --step 2
+python run_wind.py --step 3
 ```
 
 Each step stops so its output can be reviewed. Choices not yet made sit as `None` in `CONFIG` in `run_wind.py`, and any step that needs one stops instead of guessing.
@@ -24,7 +25,7 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 |---|---|
 | 1 Load and validate | done |
 | 2 Features | done |
-| 3 Target | waiting for sensor height and power curve |
+| 3 Target | done (on placeholder assumptions) |
 | 4 Block split | not started |
 | 5 Models | not started |
 | 6 Evaluate | not started |
@@ -42,3 +43,16 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 - **Leakage rule.** The per-sector statistics in step 2 describe all blocks and are not model inputs. Anything aggregated across rows is refitted on the training blocks only.
 - **Caution on direction.** In the data, almost all wind energy comes from E/ESE during May–September 2024, and winter winds are NW. Bengaluru's climate is normally the reverse (westerly monsoon, easterly winter), so the vane alignment should be checked. No correction is applied.
 - One fully blank row (row 16012) is dropped and reported.
+
+### Step 3 placeholders (no sensor or turbine data exists for this project)
+
+Change these in `CONFIG` when real values are known. Every energy number depends on them.
+
+- **Sensor height: 10 m, ASSUMED** (WMO standard). The real anemometer height is unknown.
+- **Turbine: generic 1.5 MW, PLACEHOLDER**, not a manufacturer curve. Cut-in 3.5 m/s, rated 1,500 kW at 12 m/s, cut-out 25 m/s, cubic ramp between cut-in and rated.
+- **Hub height: 80 m, PLACEHOLDER.** Speeds are scaled from 10 m with a power law, alpha = 1/7 (×1.346). That is an eightfold height extrapolation on an urban site, so it is highly uncertain.
+- **Density.** Hub speed is normalised as v·(rho/1.225)^(1/3) (IEC 61400-12-1, pitch-regulated turbine).
+- **No direction veer.** Hub direction is taken equal to sensor direction.
+- **Target A** is the power curve applied to each 30-min step: 71% of steps give zero energy, and the capacity factor is 2.2%.
+- **Target B** is Weibull energy per sector: the hub-scaled Weibull is integrated over the power curve and multiplied by sector frequency × steps × 0.5 h. Step 3 shows it on all blocks for description only. The models' baseline refits it on training blocks.
+- **Rounding near cut-in.** Speeds are logged in 1 mph steps, and the 2.7 m/s bin scales to 3.47 m/s at the hub, just under the cut-in. Moving the cut-in from 3.5 to 3.4 m/s raises the time above cut-in from 29% to 41% but energy by only 3%. Read per-sector time above cut-in with that in mind.

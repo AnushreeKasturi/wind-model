@@ -177,3 +177,80 @@ def sector_table(feat: pd.DataFrame, n_sectors: int, rho_ref: float | None = Non
     no_dir = valid["sector"].isna().sum()
     t.attrs["no_direction_rows"] = int(no_dir)
     return t
+
+
+# ---------------------------------------------------------------- target (step 3)
+RHO_STD = 1.225  # kg/m^3, density at which power curves are specified
+
+
+def generic_power_curve(rated_kw: float, v_cut_in: float, v_rated: float, v_cut_out: float):
+    """Generic pitch-regulated power curve, not any manufacturer's.
+
+    0 below cut-in and at/above cut-out; rated power from v_rated to cut-out;
+    between cut-in and rated, P = P_r * (v^3 - v_ci^3) / (v_r^3 - v_ci^3).
+    Returns a vectorised function of speed (m/s) -> power (kW).
+    """
+    def curve(v):
+        v = np.asarray(v, dtype=float)
+        ramp = rated_kw * (v ** 3 - v_cut_in ** 3) / (v_rated ** 3 - v_cut_in ** 3)
+        p = np.where(v < v_cut_in, 0.0, np.where(v < v_rated, ramp, rated_kw))
+        p = np.where(v >= v_cut_out, 0.0, p)
+        return np.where(np.isnan(v), np.nan, p)
+    return curve
+
+
+def shear_factor(sensor_h: float, hub_h: float, alpha: float) -> float:
+    """Power-law vertical extrapolation: v_hub = v_sensor * (hub/sensor)^alpha."""
+    return (hub_h / sensor_h) ** alpha
+
+
+def density_factor(rho, rho_std: float = RHO_STD):
+    """IEC 61400-12-1 density normalisation for pitch-regulated turbines:
+    v_eff = v * (rho / rho_std)^(1/3)."""
+    return (rho / rho_std) ** (1 / 3)
+
+
+def build_energy_target(feat: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """Per-step hub-height speed, power and energy (target A)."""
+    pc = cfg["power_curve"]
+    curve = generic_power_curve(pc["rated_kw"], pc["v_cut_in"], pc["v_rated"], pc["v_cut_out"])
+    shear = shear_factor(cfg["sensor_height_m"], cfg["hub_height_m"], cfg["shear_alpha"])
+    out = pd.DataFrame(index=feat.index)
+    out["sector"] = feat["sector"]
+    out["block_id"] = feat["block_id"]
+    out["v_hub"] = feat["wind_speed"] * shear
+    out["v_hub_eff"] = out["v_hub"] * density_factor(feat["rho"])
+    out["power_kw"] = curve(out["v_hub_eff"])
+    out["energy_kwh"] = out["power_kw"] * cfg["step_hours"]
+    out["above_cut_in"] = out["v_hub_eff"] >= pc["v_cut_in"]
+    return out
+
+
+def weibull_expected_power(k: float, a: float, curve, v_max: float = 40.0, dv: float = 0.01) -> float:
+    """Mean power (kW) of the curve over a Weibull(k, A) speed distribution."""
+    v = np.arange(0, v_max, dv) + dv / 2
+    return float(np.sum(curve(v) * stats.weibull_min.pdf(v, k, scale=a)) * dv)
+
+
+def weibull_sector_energy(sector_stats: pd.DataFrame, cfg: dict, rho: float, n_steps: int) -> pd.DataFrame:
+    """Target B: Weibull-based energy per sector.
+
+    Each sector's (k, A) at sensor height is moved to hub height (A scales with
+    the shear factor and the density factor; k is unchanged under a power law),
+    then E_s = frequency_s * n_steps * step_hours * mean power over Weibull_s.
+    """
+    pc = cfg["power_curve"]
+    curve = generic_power_curve(pc["rated_kw"], pc["v_cut_in"], pc["v_rated"], pc["v_cut_out"])
+    scale = shear_factor(cfg["sensor_height_m"], cfg["hub_height_m"], cfg["shear_alpha"]) * density_factor(rho)
+    out = pd.DataFrame(index=sector_stats.index)
+    out["weibull_A_hub_eff"] = sector_stats["weibull_A"] * scale
+    out["weibull_k"] = sector_stats["weibull_k"]
+    out["mean_power_kw"] = [weibull_expected_power(k, a, curve) if np.isfinite(k) else np.nan
+                            for k, a in zip(out["weibull_k"], out["weibull_A_hub_eff"])]
+    p_above = []
+    for k, a in zip(out["weibull_k"], out["weibull_A_hub_eff"]):
+        p_above.append(100 * stats.weibull_min.sf(pc["v_cut_in"], k, scale=a) if np.isfinite(k) else np.nan)
+    out["weibull_share_above_cut_in_%"] = p_above
+    out["weibull_energy_kwh"] = (sector_stats["frequency_%"] / 100 * n_steps * cfg["step_hours"]
+                                 * out["mean_power_kw"])
+    return out
