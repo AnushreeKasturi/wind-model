@@ -1,0 +1,68 @@
+
+=== Time base ===
+ts_date_time (interval end), 16012 rows, 5 blocks, 2023-11-29 18:30:00 -> 2025-02-17 10:00:00
+
+=== Feature table (features/wind_features.parquet) ===
+16012 rows x 19 columns
+['block_id', 'wind_speed', 'gust_speed', 'wind_dir_deg', 'sector', 'calm', 'temp_c', 'bar_sea_mmhg', 'p_station_hpa', 'rho', 'wpd_w_m2', 'gust_factor', 'ti_approx', 'wind_samp', 'hour_sin', 'hour_cos', 'month_sin', 'month_cos', 'any_flag']
+
+=== Per-step feature summary ===
+                 count        mean         std         min         25%         50%         75%         max
+block_id       16012.0    1.985698    1.275731         0.0         1.0         2.0         3.0         4.0
+wind_speed     16012.0    2.427311    1.309633         0.0         1.3         2.2         3.1         8.5
+gust_speed     16012.0    5.752867    2.608581         0.0         4.0         5.4         7.2        19.7
+wind_dir_deg   16005.0  231.247423  103.803569         0.0       112.5       270.0       315.0       337.5
+sector         16005.0   10.277663    4.613492         0.0         5.0        12.0        14.0        15.0
+temp_c         16012.0   24.302923    4.186448        14.2        21.3        23.7        27.1        37.7
+bar_sea_mmhg   16012.0  755.286604    2.709153       746.5       753.3       755.4       757.4       761.9
+p_station_hpa  16012.0  908.969687    2.964387  899.654581  906.912455  909.241133  911.147791  916.869933
+rho            16012.0    1.064779    0.015376    1.013842    1.054525    1.066089    1.075407    1.104015
+wpd_w_m2       16012.0   15.368268   26.641029         0.0    1.195277    5.656407   15.764227   327.70955
+gust_factor     4622.0    2.182776    0.273049    1.451613         2.0     2.16129    2.322581    4.972222
+ti_approx       4622.0     0.31236     0.07211    0.119267     0.26409    0.306685    0.349281    1.049025
+wind_samp      16012.0  622.747127   95.405333       155.0       568.0       669.0       699.0       703.0
+hour_sin       16012.0   -0.000044    0.707402        -1.0   -0.707107         0.0    0.707107         1.0
+hour_cos       16012.0   -0.000521    0.706856        -1.0   -0.707107        -0.0    0.707107         1.0
+month_sin      16012.0    0.254605    0.619744        -1.0        -0.0         0.5    0.866025         1.0
+month_cos      16012.0    0.144217    0.728253        -1.0        -0.5         0.5    0.866025         1.0
+
+=== Air density assumption ===
+Bar is sea-level-reduced pressure in mmHg (mean 755.3 mmHg = 1007 hPa). Station pressure recovered with the hypsometric equation at 900 m: mean 909.0 hPa.
+rho = P_station / (R_d * T_K), R_d = 287.05 J/(kg K), T = Temp Out, dry air. Mean rho 1.0648 kg/m3 (range 1.014-1.104). Using Bar as-is would give 1.1796.
+
+=== Turbulence: what was computed ===
+Measured TI needs the standard deviation of speed, which the file does not have. Wind Samp is only a count of received packets, so it cannot give TI.
+Computed instead: gust factor G = Hi Speed / Wind Speed (Hi Speed = highest ~2.5 s reading in the 30 min), and approximate TI = (G - 1) / g with Gaussian peak factor g = 3.79 for 720 samples. Only for Wind Speed >= 3.0 m/s (4622 rows). This is an indirect estimate; treat it as relative between sectors, not as an IEC TI.
+
+=== Per-sector statistics, 16 sectors (DESCRIPTIVE, all blocks; model inputs will be refitted on train blocks only) ===
+        centre_deg     n  frequency_%  mean_speed  weibull_k  weibull_A  weibull_mean_speed  mean_wpd_w_m2  energy_share_%  weibull_wpd_w_m2  share_ge_3ms_%  n_ti  mean_gust_factor  ti_approx
+sector                                                                                                                                                                                         
+0              0.0   151        0.943       1.125      2.413      1.269               1.125          1.239           0.076             1.229           0.000     0               NaN        NaN
+1             22.5   317        1.980       1.289      2.293      1.453               1.287          1.928           0.248             1.915           0.946     3             2.381      0.365
+2             45.0   440        2.748       1.635      2.199      1.845               1.634          4.123           0.737             4.061           6.364    28             2.507      0.398
+3             67.5   218        1.361       1.644      1.543      1.826               1.643          5.909           0.523             6.158          11.927    26             2.132      0.299
+4             90.0  2564       16.013       4.120      3.151      4.593               4.111         50.701          52.828            50.596          79.914  2049             2.101      0.291
+5            112.5   870        5.433       3.412      2.522      3.830               3.399         32.247          11.401            32.780          66.207   576             2.285      0.339
+6            135.0   200        1.249       2.216      1.510      2.455               2.215         14.545           1.182            15.563          31.500    63             2.451      0.383
+7            157.5   389        2.429       2.359      2.323      2.660               2.357         11.598           1.833            11.627          28.021   109             2.377      0.364
+8            180.0   140        0.874       2.299      1.989      2.603               2.307         12.706           0.723            12.550          26.429    37             2.243      0.328
+9            202.5   171        1.068       2.301      1.875      2.586               2.296         12.965           0.901            13.163          29.825    51             2.111      0.293
+10           225.0   354        2.211       2.385      2.743      2.676               2.381         10.645           1.531            10.647          29.661   105             2.289      0.340
+11           247.5   349        2.180       1.808      2.541      2.030               1.802          4.833           0.685             4.854           7.450    26             2.401      0.370
+12           270.0  2281       14.246       2.357      3.287      2.625               2.354          9.391           8.705             9.304          24.594   561             2.271      0.336
+13           292.5  1332        8.319       1.816      2.529      2.045               1.815          5.053           2.735             4.979           9.760   130             2.206      0.319
+14           315.0  4047       25.275       2.040      2.769      2.289               2.038          6.685          10.994             6.632          15.073   610             2.184      0.313
+15           337.5  2182       13.627       1.867      2.463      2.103               1.866          5.521           4.896             5.514          11.366   248             2.158      0.306
+
+=== Rows without a direction (calm '---') ===
+7
+
+=== Weibull fit check (all directions) ===
+share of steps >= 3 m/s, %               28.90
+measured mean WPD, W/m2                  15.37
+WPD from mean speed (wrong way), W/m2     7.61
+
+=== Saved ===
+features/wind_features.parquet
+results/step2_sector_stats.txt
+results/figures/step2_wind_rose_measured.png

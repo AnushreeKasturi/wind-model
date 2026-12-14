@@ -1,0 +1,179 @@
+"""Step 2: per-step features and per-sector wind statistics.
+
+Per-step features are computed row by row, so they carry nothing across rows
+or blocks. Per-sector statistics (frequency, Weibull) are aggregates: here they
+are descriptive only. Any model input built from them must be refitted on the
+training blocks alone (step 4/5) so the test blocks never shape features.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+from scipy.special import gamma as G
+
+R_D = 287.05        # J/(kg K), specific gas constant of dry air
+G0 = 9.80665        # m/s^2
+LAPSE = 0.0065      # K/m, standard-atmosphere lapse rate
+MMHG_TO_PA = 133.322
+
+# Davis reports wind speed in whole mph, converted to m/s to one decimal.
+SPEED_STEP = 0.44704  # m/s
+
+
+# ---------------------------------------------------------------- timestamps
+def set_time_index(df: pd.DataFrame, ts_col: str, label: str = "end") -> pd.DataFrame:
+    """Use the chosen timestamp. label='end' keeps the logger's interval-end
+    stamp; 'start' shifts it back 30 min."""
+    out = df.dropna(subset=[ts_col]).copy()
+    ts = out[ts_col]
+    if label == "start":
+        ts = ts - pd.Timedelta(minutes=30)
+    elif label != "end":
+        raise ValueError("label must be 'end' or 'start'")
+    out["ts"] = ts
+    out = out.sort_values("ts")
+    if out["ts"].duplicated().any():
+        raise ValueError("duplicate timestamps after choosing the time column")
+    return out.set_index("ts")
+
+
+def add_block_id(df: pd.DataFrame, step: str = "30min") -> pd.DataFrame:
+    """Number contiguous runs of 30-min records (a gap starts a new block)."""
+    out = df.copy()
+    gap = out.index.to_series().diff().ne(pd.Timedelta(step))
+    out["block_id"] = gap.cumsum().astype(int) - 1
+    return out
+
+
+# ---------------------------------------------------------------- sectors
+def sector_of(deg: pd.Series, n_sectors: int) -> pd.Series:
+    """Sector index 0..n-1, sector 0 centred on north. NaN stays NaN."""
+    w = 360.0 / n_sectors
+    idx = np.floor(((deg + w / 2) % 360) / w)
+    return idx.astype("Int64")
+
+
+def sector_labels(n_sectors: int) -> list[str]:
+    w = 360.0 / n_sectors
+    return [f"{i * w:g}" for i in range(n_sectors)]
+
+
+# ---------------------------------------------------------------- air density
+def station_pressure_pa(p_sea_mmhg: pd.Series, temp_c: pd.Series, elevation_m: float) -> pd.Series:
+    """Undo the sea-level reduction with the hypsometric equation.
+
+    p_stn = p_sl * exp(-g h / (R_d * T_mean)), with T_mean the mean temperature
+    of the air column between the station and sea level, taken as the station
+    temperature plus half the standard lapse-rate increase over h. This is an
+    approximation of whatever reduction the console used.
+    """
+    t_mean = temp_c + 273.15 + LAPSE * elevation_m / 2
+    return p_sea_mmhg * MMHG_TO_PA * np.exp(-G0 * elevation_m / (R_D * t_mean))
+
+
+def air_density(p_pa: pd.Series, temp_c: pd.Series) -> pd.Series:
+    """rho = P / (R_d * T_K). Dry-air ideal gas; humidity ignored (moist air
+    is ~1% lighter at these temperatures and humidities)."""
+    return p_pa / (R_D * (temp_c + 273.15))
+
+
+# ---------------------------------------------------------------- per step
+def wind_power_density(rho: pd.Series, v: pd.Series) -> pd.Series:
+    """Instantaneous 0.5 * rho * v^3 in W/m^2 for each time step."""
+    return 0.5 * rho * v ** 3
+
+
+def peak_factor(duration_s: float, sample_s: float) -> float:
+    """Gaussian peak factor for the expected maximum of duration/sample
+    samples (Davenport): g = sqrt(2 ln n) + 0.5772 / sqrt(2 ln n)."""
+    a = np.sqrt(2 * np.log(duration_s / sample_s))
+    return a + 0.5772 / a
+
+
+def turbulence_from_gust(v: pd.Series, gust: pd.Series, g: float, min_speed: float) -> tuple[pd.Series, pd.Series]:
+    """Gust factor G = Hi Speed / Wind Speed and approximate turbulence
+    intensity TI ~ (G - 1) / g. Only for v >= min_speed: at low speeds the ratio
+    is dominated by the 1 mph resolution."""
+    ok = v >= min_speed
+    gf = (gust / v).where(ok)
+    return gf, ((gf - 1) / g).where(ok)
+
+
+def cyclic(values: pd.Series, period: float, name: str) -> pd.DataFrame:
+    ang = 2 * np.pi * values / period
+    return pd.DataFrame({f"{name}_sin": np.sin(ang), f"{name}_cos": np.cos(ang)}, index=values.index)
+
+
+def build_step_features(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """One row per 30-min record; only same-row inputs are used."""
+    n = cfg["n_sectors"]
+    out = pd.DataFrame(index=df.index)
+    out["block_id"] = df["block_id"]
+    out["wind_speed"] = df["Wind Speed"]
+    out["gust_speed"] = df["Hi Speed"]
+    out["wind_dir_deg"] = df["Wind Dir"]
+    out["sector"] = sector_of(df["Wind Dir"], n)
+    out["calm"] = df["Wind Speed"].eq(0)
+    out["temp_c"] = df["Temp Out"]
+    out["bar_sea_mmhg"] = df["Bar"]
+    out["p_station_hpa"] = station_pressure_pa(df["Bar"], df["Temp Out"], cfg["site_elevation_m"]) / 100
+    out["rho"] = air_density(out["p_station_hpa"] * 100, df["Temp Out"])
+    out["wpd_w_m2"] = wind_power_density(out["rho"], out["wind_speed"])
+    g = peak_factor(30 * 60, cfg["gust_sample_s"])
+    out["gust_factor"], out["ti_approx"] = turbulence_from_gust(
+        out["wind_speed"], out["gust_speed"], g, cfg["ti_min_speed"])
+    out["wind_samp"] = df["Wind Samp"]
+    hour = df.index.hour + df.index.minute / 60
+    out = out.join(cyclic(pd.Series(hour, index=df.index), 24, "hour"))
+    out = out.join(cyclic(pd.Series(df.index.month, index=df.index), 12, "month"))
+    out["any_flag"] = df["any_flag"]
+    return out
+
+
+# ---------------------------------------------------------------- per sector
+def fit_weibull_binned(v: np.ndarray, step: float = SPEED_STEP) -> tuple[float, float]:
+    """Weibull (k, A) by maximum likelihood, treating each reading as the
+    1 mph bin it was rounded into. Calms (0) become the bin [0, step/2], so
+    they are kept rather than dropped."""
+    v = np.asarray(v, dtype=float)
+    v = v[~np.isnan(v)]
+    lo = np.clip(v - step / 2, 0, None)
+    hi = v + step / 2
+    data = stats.CensoredData.interval_censored(low=lo, high=hi)
+    k, _, a = stats.weibull_min.fit(data, floc=0)
+    return float(k), float(a)
+
+
+def sector_table(feat: pd.DataFrame, n_sectors: int, rho_ref: float | None = None) -> pd.DataFrame:
+    """Frequency, mean speed, Weibull k/A, mean WPD and approximate TI per
+    sector. Calms without a direction are reported separately."""
+    valid = feat.dropna(subset=["wind_speed"])
+    n_total = len(valid)
+    rho = rho_ref if rho_ref is not None else valid["rho"].mean()
+    rows = []
+    for s, label in enumerate(sector_labels(n_sectors)):
+        d = valid[valid["sector"] == s]
+        k, a = fit_weibull_binned(d["wind_speed"].to_numpy()) if len(d) >= 30 else (np.nan, np.nan)
+        rows.append({
+            "sector": s,
+            "centre_deg": float(label),
+            "n": len(d),
+            "frequency_%": 100 * len(d) / n_total,
+            "mean_speed": d["wind_speed"].mean(),
+            "weibull_k": k,
+            "weibull_A": a,
+            "weibull_mean_speed": a * G(1 + 1 / k),
+            "mean_wpd_w_m2": d["wpd_w_m2"].mean(),
+            "weibull_wpd_w_m2": 0.5 * rho * a ** 3 * G(1 + 3 / k),
+            "share_ge_3ms_%": 100 * (d["wind_speed"] >= 3).mean() if len(d) else np.nan,
+            "n_ti": int(d["ti_approx"].notna().sum()),
+            "mean_gust_factor": d["gust_factor"].mean(),
+            "ti_approx": d["ti_approx"].mean(),
+        })
+    t = pd.DataFrame(rows).set_index("sector")
+    contrib = t["n"] * t["mean_wpd_w_m2"]
+    t.insert(t.columns.get_loc("mean_wpd_w_m2") + 1, "energy_share_%", 100 * contrib / contrib.sum())
+    no_dir = valid["sector"].isna().sum()
+    t.attrs["no_direction_rows"] = int(no_dir)
+    return t
