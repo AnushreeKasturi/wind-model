@@ -55,6 +55,16 @@ CONFIG = {
     "cv_folds": 5,
 }
 
+# Step 7: sensitivity scenarios. Same data and split; only the assumptions change.
+TURBINES = {
+    "1.5 MW @ 80 m": {"hub_height_m": 80.0, "power_curve": CONFIG["power_curve"]},
+    # PLACEHOLDER generic small turbine (not a real model)
+    "10 kW @ 20 m": {"hub_height_m": 20.0, "power_curve": {
+        "name": "generic 10 kW (PLACEHOLDER)", "rated_kw": 10.0,
+        "v_cut_in": 2.5, "v_rated": 11.0, "v_cut_out": 25.0}},
+}
+SENSITIVITY = {"sensor_height_m": [10.0, 3.0], "shear_alpha": [1 / 7, 0.25]}
+
 DATA = ROOT / "data"
 RESULTS = ROOT / "results"
 
@@ -505,13 +515,122 @@ def step6() -> None:
     (RESULTS / "step6_evaluation_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+def step7() -> None:
+    """Sensitivity of energy and of the model comparison to the assumptions
+    that have no data behind them (sensor height, shear, turbine)."""
+    import copy
+    import itertools
+
+    import joblib
+    from sklearn.base import clone
+
+    report = []
+    feat_all = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    split_all = pd.read_parquet(ROOT / "features/wind_split.parquet")
+    templates = {n: joblib.load(ROOT / f"models/{n.lower()}.pkl") for n in ["RandomForest", "XGBoost"]}
+
+    rows = []
+    for (tname, tcfg), h, a in itertools.product(TURBINES.items(), SENSITIVITY["sensor_height_m"],
+                                                 SENSITIVITY["shear_alpha"]):
+        cfg = copy.deepcopy(CONFIG)
+        cfg.update(copy.deepcopy(tcfg))
+        cfg["sensor_height_m"], cfg["shear_alpha"] = h, a
+        pc = cfg["power_curve"]
+        print(f"scenario: {tname}, sensor {h:g} m, alpha {a:.3f}", flush=True)
+
+        tgt = F.build_energy_target(feat_all, cfg)
+        hours = tgt["energy_kwh"].notna().sum() * cfg["step_hours"]
+        total = tgt["energy_kwh"].sum()
+        by_sec = tgt.groupby("sector")["energy_kwh"].sum()
+        row = {
+            "turbine": tname, "sensor_m": h, "alpha": round(a, 3),
+            "speed_factor": round(F.shear_factor(h, cfg["hub_height_m"], a), 3),
+            "mean_hub_speed": tgt["v_hub_eff"].mean(),
+            "above_cut_in_%": 100 * tgt["above_cut_in"].mean(),
+            "zero_energy_%": 100 * (tgt["energy_kwh"] == 0).mean(),
+            "energy_MWh_record": total / 1000,
+            "energy_MWh_per_year": total / 1000 / hours * 8760,
+            "capacity_factor_%": 100 * total / (pc["rated_kw"] * hours),
+            "E_sector_share_%": 100 * by_sec.get(4, 0) / by_sec.sum(),
+            "ESE_sector_share_%": 100 * by_sec.get(5, 0) / by_sec.sum(),
+        }
+
+        # model comparison on this scenario's target, same split, step-5 settings (not retuned)
+        X = M.build_model_inputs(feat_all, tgt)
+        for c in ["dir_sin", "dir_cos", "dir_lag1_sin", "dir_lag1_cos"]:
+            X[c] = X[c].fillna(0.0)
+        ok = (X.notna().all(axis=1) & tgt["energy_kwh"].notna()).to_numpy()
+        feat, split, X, y = feat_all[ok], split_all[ok], X[ok], tgt["energy_kwh"][ok]
+        tr = (split["role"] == "train").to_numpy()
+        te = (split["role"] == "test").to_numpy()
+        cap = pc["rated_kw"] * cfg["step_hours"]
+        yt = y[te].to_numpy()
+        preds = {"Weibull": M.weibull_fit_predict(feat, np.flatnonzero(tr), np.flatnonzero(te), cfg, F)[1],
+                 "Persistence": X["energy_lag1"][te].to_numpy()}
+        for name, tmpl in templates.items():
+            m = clone(tmpl)
+            m.fit(X[tr], y[tr])
+            preds[name] = np.clip(m.predict(X[te]), 0, cap)
+        rmse = {k: np.sqrt(np.mean((p - yt) ** 2)) for k, p in preds.items()}
+        for k, p in preds.items():
+            row[f"nRMSE_{k}_%"] = 100 * rmse[k] / cap   # RMSE as % of one step at rated power
+            row[f"total_err_{k}_%"] = 100 * (p.sum() / yt.sum() - 1)
+        best = min(["RandomForest", "XGBoost"], key=rmse.get)
+        row["best_model"] = best
+        row["best_vs_Weibull_RMSE_%"] = 100 * (rmse[best] / rmse["Weibull"] - 1)
+        row["best_vs_Persistence_RMSE_%"] = 100 * (rmse[best] / rmse["Persistence"] - 1)
+        rows.append(row)
+
+    t = pd.DataFrame(rows)
+    t.to_csv(RESULTS / "wind_sensitivity.csv", index=False)
+    (RESULTS / "wind_sensitivity.txt").write_text(t.round(3).to_string(index=False), encoding="utf-8")
+    pd.set_option("display.max_columns", 50)
+    key = ["turbine", "sensor_m", "alpha", "speed_factor"]
+    report.append(show("What changes (same data, same split; base case = 1.5 MW @ 80 m, sensor 10 m, alpha 0.143)", (
+        "Sensor height {10 m (WMO), 3 m (short station pole)} x shear alpha {1/7 open terrain, 0.25 suburban/urban} "
+        "x turbine {generic 1.5 MW at 80 m, generic 10 kW at 20 m}; both turbines are PLACEHOLDERS. "
+        "Models: random forest and XGBoost refitted per scenario with the step-5 settings (not retuned; SVR "
+        "left out for run time), scored on the same 10 test weeks. Site elevation is not varied: "
+        "+-50 m changes density by ~0.6% and energy by <1%.")))
+    report.append(show("Energy under each scenario", t[key + ["mean_hub_speed", "above_cut_in_%", "zero_energy_%",
+                       "energy_MWh_per_year", "capacity_factor_%", "E_sector_share_%", "ESE_sector_share_%"]]
+                       .round(2).to_string(index=False)))
+    report.append(show("Model comparison under each scenario (test weeks)", t[key[:3] + [
+        "nRMSE_Weibull_%", "nRMSE_Persistence_%", "nRMSE_RandomForest_%", "nRMSE_XGBoost_%", "best_model",
+        "best_vs_Weibull_RMSE_%", "best_vs_Persistence_RMSE_%", "total_err_Weibull_%",
+        "total_err_RandomForest_%", "total_err_XGBoost_%"]].round(2).to_string(index=False)))
+    rng = t.groupby("turbine").agg(cf_min=("capacity_factor_%", "min"), cf_max=("capacity_factor_%", "max"),
+                                    mwh_min=("energy_MWh_per_year", "min"), mwh_max=("energy_MWh_per_year", "max"),
+                                    E_share_min=("E_sector_share_%", "min"), E_share_max=("E_sector_share_%", "max"))
+    report.append(show("Ranges across sensor height and shear, per turbine", rng.round(2)))
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+    for ax, tname in zip(axes, TURBINES):
+        d = t[t["turbine"] == tname].reset_index(drop=True)
+        lab = [f"{h:g} m, a={a:.2f}" for h, a in zip(d["sensor_m"], d["alpha"])]
+        ax.bar(range(len(d)), d["capacity_factor_%"], color="#4C78A8")
+        ax.set_xticks(range(len(d)), lab, rotation=20)
+        ax.set(title=f"{tname} (PLACEHOLDER)", ylabel="capacity factor (%)", xlabel="sensor height, shear alpha")
+        for i, v in enumerate(d["capacity_factor_%"]):
+            ax.text(i, v, f"{v:.1f}", ha="center", va="bottom", fontsize=9)
+    fig.suptitle("Sensitivity of capacity factor to the unknown sensor height and shear")
+    fig.tight_layout()
+    fig.savefig(RESULTS / "figures/step7_sensitivity_capacity_factor.png", dpi=130)
+    report.append(show("Saved", "results/wind_sensitivity.txt (committed), results/wind_sensitivity.csv "
+                                "(git-ignored)\nresults/figures/step7_sensitivity_capacity_factor.png"))
+    (RESULTS / "step7_sensitivity_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6, 7])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7}[args.step]()
 
 
 if __name__ == "__main__":

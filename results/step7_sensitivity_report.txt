@@ -1,0 +1,35 @@
+
+=== What changes (same data, same split; base case = 1.5 MW @ 80 m, sensor 10 m, alpha 0.143) ===
+Sensor height {10 m (WMO), 3 m (short station pole)} x shear alpha {1/7 open terrain, 0.25 suburban/urban} x turbine {generic 1.5 MW at 80 m, generic 10 kW at 20 m}; both turbines are PLACEHOLDERS. Models: random forest and XGBoost refitted per scenario with the step-5 settings (not retuned; SVR left out for run time), scored on the same 10 test weeks. Site elevation is not varied: +-50 m changes density by ~0.6% and energy by <1%.
+
+=== Energy under each scenario ===
+      turbine  sensor_m  alpha  speed_factor  mean_hub_speed  above_cut_in_%  zero_energy_%  energy_MWh_per_year  capacity_factor_%  E_sector_share_%  ESE_sector_share_%
+1.5 MW @ 80 m      10.0   0.14          1.35            3.12           28.93          71.07               291.39               2.22             70.04               13.71
+1.5 MW @ 80 m      10.0   0.25          1.68            3.89           55.33          44.67               695.50               5.29             63.18               12.98
+1.5 MW @ 80 m       3.0   0.14          1.60            3.70           40.94          59.06               578.01               4.40             64.36               13.10
+1.5 MW @ 80 m       3.0   0.25          2.27            5.26           73.46          26.54              1850.04              14.08             54.61               12.39
+ 10 kW @ 20 m      10.0   0.14          1.10            2.56           40.94          59.06                 1.59               1.81             65.19               13.18
+ 10 kW @ 20 m      10.0   0.25          1.19            2.75           48.03          51.97                 2.09               2.39             63.56               13.00
+ 10 kW @ 20 m       3.0   0.14          1.31            3.04           56.26          43.74                 3.00               3.43             61.08               12.66
+ 10 kW @ 20 m       3.0   0.25          1.61            3.72           73.46          26.54                 6.04               6.90             57.43               12.19
+
+=== Model comparison under each scenario (test weeks) ===
+      turbine  sensor_m  alpha  nRMSE_Weibull_%  nRMSE_Persistence_%  nRMSE_RandomForest_%  nRMSE_XGBoost_%   best_model  best_vs_Weibull_RMSE_%  best_vs_Persistence_RMSE_%  total_err_Weibull_%  total_err_RandomForest_%  total_err_XGBoost_%
+1.5 MW @ 80 m      10.0   0.14             5.24                 3.28                  3.01             3.10 RandomForest                  -42.45                       -8.11               -28.59                     -6.57                -7.06
+1.5 MW @ 80 m      10.0   0.25            10.41                 6.27                  5.79             5.94 RandomForest                  -44.39                       -7.69               -24.59                     -5.65                -6.28
+1.5 MW @ 80 m       3.0   0.14             8.98                 5.50                  5.06             5.21 RandomForest                  -43.60                       -7.96               -25.58                     -5.86                -6.54
+1.5 MW @ 80 m       3.0   0.25            19.96                10.32                  9.52             9.49      XGBoost                  -52.47                       -8.07               -20.13                     -5.29                -4.64
+ 10 kW @ 20 m      10.0   0.14             3.79                 2.34                  2.15             2.21 RandomForest                  -43.21                       -8.05               -26.21                     -5.97                -6.68
+ 10 kW @ 20 m      10.0   0.25             4.77                 2.94                  2.69             2.78 RandomForest                  -43.60                       -8.31               -24.60                     -5.71                -6.39
+ 10 kW @ 20 m       3.0   0.14             6.45                 3.95                  3.62             3.73 RandomForest                  -43.80                       -8.16               -23.38                     -5.21                -5.76
+ 10 kW @ 20 m       3.0   0.25            11.70                 6.88                  6.39             6.49 RandomForest                  -45.42                       -7.13               -21.58                     -4.93                -5.20
+
+=== Ranges across sensor height and shear, per turbine ===
+               cf_min  cf_max  mwh_min  mwh_max  E_share_min  E_share_max
+turbine                                                                  
+1.5 MW @ 80 m    2.22   14.08   291.39  1850.04        54.61        70.04
+10 kW @ 20 m     1.81    6.90     1.59     6.04        57.43        65.19
+
+=== Saved ===
+results/wind_sensitivity.txt (committed), results/wind_sensitivity.csv (git-ignored)
+results/figures/step7_sensitivity_capacity_factor.png

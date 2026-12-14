@@ -202,3 +202,17 @@ def tune_and_fit(name, est, grid, X, y, folds, seed: int):
     cv = pd.DataFrame(gs.cv_results_)[["params", "mean_test_score", "std_test_score"]]
     cv["model"] = name
     return gs.best_estimator_, gs.best_params_, -gs.best_score_, cv
+
+
+# ---------------------------------------------------------------- step 7: sensitivity
+def weibull_fit_predict(feat: pd.DataFrame, fit_rows: np.ndarray, pred_rows: np.ndarray, cfg: dict, F) -> tuple:
+    """Fit per-sector Weibull on fit_rows and predict expected step energy for
+    pred_rows (positional), under the turbine/height settings in cfg."""
+    pc = cfg["power_curve"]
+    curve = F.generic_power_curve(pc["rated_kw"], pc["v_cut_in"], pc["v_rated"], pc["v_cut_out"])
+    shear = F.shear_factor(cfg["sensor_height_m"], cfg["hub_height_m"], cfg["shear_alpha"])
+    f_fit, f_pred = feat.iloc[fit_rows], feat.iloc[pred_rows]
+    params = weibull_baseline_fit(f_fit["wind_speed"], f_fit["sector"], cfg["n_sectors"], F.fit_weibull_binned)
+    pred = weibull_baseline_predict(params, f_pred["sector"], f_pred["rho"], cfg,
+                                    F.weibull_expected_power, curve, shear, F.density_factor)
+    return params, pred.to_numpy()

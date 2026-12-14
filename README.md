@@ -13,6 +13,7 @@ python run_wind.py --step 3
 python run_wind.py --step 4
 python run_wind.py --step 5   # ~9 min, mostly SVR tuning
 python run_wind.py --step 6
+python run_wind.py --step 7   # sensitivity, ~1.5 min
 ```
 
 Each step stops so its output can be reviewed. Choices not yet made sit as `None` in `CONFIG` in `run_wind.py`, and any step that needs one stops instead of guessing.
@@ -32,6 +33,7 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 | 4 Block split | done |
 | 5 Models | done |
 | 6 Evaluate | done |
+| 7 Sensitivity to assumptions | done |
 
 ## Assumptions and findings so far
 
@@ -81,6 +83,14 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 
 - **Metrics.** MAE and RMSE of per-step energy and % error in total energy, per sector and overall, on the 10 test weeks. Each model is compared against the Weibull baseline in the same scope. Sectors where the baseline's RMSE is about 0 get no ratio.
 - **Files.** `results/wind_metrics.csv` is written but git-ignored by the `*.csv` rule. The same table is committed as `results/wind_metrics.txt`. The full report is `results/step6_evaluation_report.txt`, and the figure is `results/figures/wind_rose_test_pred_vs_measured.png`.
+
+### Step 7 sensitivity (no sensor or turbine data exists, so the assumptions are varied)
+
+- **Scenarios.** Sensor height 10 m or 3 m × shear alpha 1/7 or 0.25 × turbine (generic 1.5 MW at 80 m, or generic 10 kW at 20 m, both PLACEHOLDERS). That makes 8 scenarios on the same data and split.
+- **Capacity factor** ranges from **2.2% to 14.1%** for the 1.5 MW turbine and from **1.8% to 6.9%** for the 10 kW. The assumptions move energy by up to 6×, so treat every energy figure as a range.
+- **What holds in all 8 scenarios.** East is the largest energy sector (55–70% of energy) and ESE is second (12–14%). The best tree model beats the Weibull baseline by 42–52% RMSE but persistence only by 7–8%, and it undercounts total test energy by 5–7%. The Weibull baseline undercounts by 20–29%.
+- **Not varied.** Site elevation: ±50 m changes energy by under 1%.
+- **Per-year energy** extrapolates the record (74.8% of slots, one partial monsoon) to 8,760 h, so it is indicative only.
 
 ## Limits
 
