@@ -1,0 +1,11 @@
+# Data: never commit
+data/
+*.xlsx
+*.csv
+*.parquet
+models/*.pkl
+.env
+
+# Python
+__pycache__/
+*.pyc
