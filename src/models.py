@@ -106,3 +106,99 @@ def split_table(df: pd.DataFrame) -> pd.DataFrame:
         "share_above_cut_in_%": 100 * g["above_cut_in"].mean(),
     })
     return t
+
+
+# ---------------------------------------------------------------- step 5: inputs
+LAGS = [1, 2, 3, 4, 6]  # 30-min steps back (30 min .. 3 h)
+
+
+def lagged_within_block(s: pd.Series, block_id: pd.Series, lag: int) -> pd.Series:
+    """s shifted by `lag` steps, NaN where that would cross a block gap."""
+    out = s.shift(lag)
+    return out.where(block_id.shift(lag) == block_id)
+
+
+def build_model_inputs(feat: pd.DataFrame, tgt: pd.DataFrame) -> pd.DataFrame:
+    """Forecast inputs for step t. No wind speed, gust or power density from
+    step t itself: past wind (t-1 .. t-6, same block only), plus same-step
+    time, temperature, pressure, density and direction."""
+    b = feat["block_id"]
+    X = pd.DataFrame(index=feat.index)
+    for k in LAGS:
+        X[f"speed_lag{k}"] = lagged_within_block(feat["wind_speed"], b, k)
+    X["gust_lag1"] = lagged_within_block(feat["gust_speed"], b, 1)
+    X["energy_lag1"] = lagged_within_block(tgt["energy_kwh"], b, 1)
+    X["speed_mean_3h"] = pd.concat([lagged_within_block(feat["wind_speed"], b, k) for k in range(1, 7)],
+                                   axis=1).mean(axis=1, skipna=False)
+    rad = np.deg2rad(feat["wind_dir_deg"])
+    X["dir_sin"], X["dir_cos"] = np.sin(rad), np.cos(rad)
+    rad1 = np.deg2rad(lagged_within_block(feat["wind_dir_deg"], b, 1))
+    X["dir_lag1_sin"], X["dir_lag1_cos"] = np.sin(rad1), np.cos(rad1)
+    for c in ["hour_sin", "hour_cos", "month_sin", "month_cos", "temp_c", "p_station_hpa", "rho"]:
+        X[c] = feat[c]
+    return X
+
+
+# ---------------------------------------------------------------- step 5: models
+def weibull_baseline_fit(speed: pd.Series, sector: pd.Series, n_sectors: int, fit_fn) -> pd.DataFrame:
+    """Per-sector Weibull (k, A) at sensor height, fitted on the given rows only."""
+    rows = []
+    for s in range(n_sectors):
+        v = speed[sector == s].dropna().to_numpy()
+        k, a = fit_fn(v) if len(v) >= 30 else (np.nan, np.nan)
+        rows.append({"sector": s, "n": len(v), "weibull_k": k, "weibull_A": a})
+    return pd.DataFrame(rows).set_index("sector")
+
+
+def weibull_baseline_predict(params: pd.DataFrame, sector: pd.Series, rho: pd.Series, cfg: dict,
+                             expected_power_fn, curve, shear: float, density_fn) -> pd.Series:
+    """Expected energy per step = mean power of the step's sector Weibull,
+    scaled to hub height and the step's density, times the step length.
+    Steps with no sector get the all-sector mean."""
+    rho_grid = np.round(rho, 3)
+    cache: dict = {}
+    out = np.full(len(sector), np.nan)
+    for i, (s, r) in enumerate(zip(sector.to_numpy(), rho_grid.to_numpy())):
+        if pd.isna(s) or pd.isna(r):
+            continue
+        key = (int(s), float(r))
+        if key not in cache:
+            k, a = params.loc[int(s), ["weibull_k", "weibull_A"]]
+            cache[key] = expected_power_fn(k, a * shear * density_fn(r), curve) if np.isfinite(k) else np.nan
+        out[i] = cache[key]
+    pred = pd.Series(out * cfg["step_hours"], index=sector.index)
+    return pred.fillna(pred.mean())
+
+
+def make_estimators(seed: int):
+    """(name, estimator, param grid). SVR scales X and y; trees are scale-free."""
+    from sklearn.compose import TransformedTargetRegressor
+    from sklearn.ensemble import RandomForestRegressor
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.svm import SVR
+    from xgboost import XGBRegressor
+
+    svr = TransformedTargetRegressor(
+        regressor=make_pipeline(StandardScaler(), SVR(kernel="rbf", cache_size=1000)),
+        transformer=StandardScaler())
+    rf = RandomForestRegressor(n_estimators=300, random_state=seed, n_jobs=-1)
+    xgb = XGBRegressor(n_estimators=400, random_state=seed, n_jobs=-1, tree_method="hist")
+    return [
+        ("SVR", svr, {"regressor__svr__C": [1, 10], "regressor__svr__epsilon": [0.05, 0.2],
+                      "regressor__svr__gamma": ["scale"]}),
+        ("RandomForest", rf, {"max_depth": [8, None], "min_samples_leaf": [5, 20],
+                              "max_features": [0.5, 1.0]}),
+        ("XGBoost", xgb, {"max_depth": [3, 5], "learning_rate": [0.03, 0.1],
+                          "subsample": [0.8], "colsample_bytree": [0.8], "min_child_weight": [1, 10]}),
+    ]
+
+
+def tune_and_fit(name, est, grid, X, y, folds, seed: int):
+    """Grid search over the blocked folds (neg RMSE), refit on all train rows."""
+    from sklearn.model_selection import GridSearchCV
+    gs = GridSearchCV(est, grid, cv=folds, scoring="neg_root_mean_squared_error", n_jobs=1, refit=True)
+    gs.fit(X, y)
+    cv = pd.DataFrame(gs.cv_results_)[["params", "mean_test_score", "std_test_score"]]
+    cv["model"] = name
+    return gs.best_estimator_, gs.best_params_, -gs.best_score_, cv

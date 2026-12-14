@@ -11,6 +11,7 @@ python run_wind.py --step 1
 python run_wind.py --step 2
 python run_wind.py --step 3
 python run_wind.py --step 4
+python run_wind.py --step 5   # ~9 min, mostly SVR tuning
 ```
 
 Each step stops so its output can be reviewed. Choices not yet made sit as `None` in `CONFIG` in `run_wind.py`, and any step that needs one stops instead of guessing.
@@ -28,7 +29,7 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 | 2 Features | done |
 | 3 Target | done (on placeholder assumptions) |
 | 4 Block split | done |
-| 5 Models | not started |
+| 5 Models | done (CV only; test scored in step 6) |
 | 6 Evaluate | not started |
 
 ## Assumptions and findings so far
@@ -66,3 +67,11 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 - **Buffer.** Rows within 1 day of a test week (5.4% of rows) are dropped from training.
 - **Tuning.** Cross-validation runs on the training weeks only: 5 folds using the same every-5th-week pattern, with the same 1-day buffer around validation weeks.
 - **Record.** Which week went to train, test or which CV fold is listed in `results/step4_split.txt`, with the role of each row in `features/wind_split.parquet`.
+
+### Step 5 models (decided: short-term forecast)
+
+- **Task.** Predict energy for step t from the past wind only. The inputs never include step t's wind speed, gust or power density: the target is a fixed function of those, so a model would just relearn the power curve.
+- **Inputs.** Speed 30 min to 3 h back (lags 1, 2, 3, 4 and 6 steps, plus the mean over the last 6), gust and energy one step back, and direction now and one step back (sin/cos; calm steps with no direction are encoded as 0, 0). Plus hour and month (sin/cos), temperature, station pressure and air density. Lags are taken only within the same contiguous block, so the 30 rows at block starts are dropped.
+- **Weibull baseline.** Per-sector Weibull fitted on training rows only, scaled to hub height and each step's density, then integrated over the power curve. It predicts the expected energy for the step's sector.
+- **Persistence (extra reference).** Energy at t = energy at t−1, the standard benchmark for a short-term forecast.
+- **Models.** SVR (RBF, X and y standardised), random forest (sklearn) and XGBoost, tuned by grid search on the 5 blocked CV folds and scored by RMSE. Predictions are clipped to [0, rated × 0.5 h]. Seed 42.

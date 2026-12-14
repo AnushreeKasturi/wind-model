@@ -334,13 +334,125 @@ def step4() -> None:
     (RESULTS / "step4_split_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+def load_step5_frame():
+    """Inputs, target and roles; rows whose 3 h of past wind is not inside the
+    block are dropped (the first 6 steps of each block)."""
+    feat = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    tgt = pd.read_parquet(ROOT / "features/wind_target.parquet")
+    split = pd.read_parquet(ROOT / "features/wind_split.parquet")
+    X = M.build_model_inputs(feat, tgt)
+    # calm steps have no direction: encode as (0, 0) rather than dropping them
+    for c in ["dir_sin", "dir_cos", "dir_lag1_sin", "dir_lag1_cos"]:
+        X[c] = X[c].fillna(0.0)
+    ok = X.notna().all(axis=1) & tgt["energy_kwh"].notna()
+    dropped = split.loc[~ok, "role"].value_counts().to_dict()
+    return feat[ok], tgt[ok], split[ok], X[ok], tgt.loc[ok, "energy_kwh"], dropped
+
+
+def clip_energy(pred):
+    return np.clip(pred, 0, CONFIG["power_curve"]["rated_kw"] * CONFIG["step_hours"])
+
+
+def step5() -> None:
+    import joblib
+    from sklearn.base import clone
+
+    report = []
+    feat, tgt, split, X, y, dropped = load_step5_frame()
+    tr = (split["role"] == "train").to_numpy()
+    te = (split["role"] == "test").to_numpy()
+    Xtr, ytr = X[tr], y[tr]
+    folds = M.blocked_cv_folds(split["sub_block"][tr], split["role"][tr], CONFIG["cv_folds"], CONFIG["buffer_steps"])
+    report.append(show("Inputs (forecast of step t; no same-step speed, gust or power density)", (
+        f"{list(X.columns)}\n"
+        f"Rows used: train {tr.sum()}, test {te.sum()}. Dropped at block starts (no 3 h of past wind): {dropped}.\n"
+        "Target: per-step energy (target A), kWh. Tuning: grid search on 5 blocked CV folds of training weeks, "
+        "scored by RMSE. MAE was not used for selection because it rewards predicting 0 and biases totals low. "
+        "Predictions are clipped to [0, rated x 0.5 h].")))
+
+    pc = CONFIG["power_curve"]
+    curve = F.generic_power_curve(pc["rated_kw"], pc["v_cut_in"], pc["v_rated"], pc["v_cut_out"])
+    shear = F.shear_factor(CONFIG["sensor_height_m"], CONFIG["hub_height_m"], CONFIG["shear_alpha"])
+
+    def weibull_fit_predict(fit_idx, pred_idx):
+        f_fit, f_pred = feat.iloc[fit_idx], feat.iloc[pred_idx]
+        params = M.weibull_baseline_fit(f_fit["wind_speed"], f_fit["sector"], CONFIG["n_sectors"], F.fit_weibull_binned)
+        pred = M.weibull_baseline_predict(params, f_pred["sector"], f_pred["rho"], CONFIG,
+                                          F.weibull_expected_power, curve, shear, F.density_factor)
+        return params, pred.to_numpy()
+
+    def scores(y_true, y_pred):
+        e = y_pred - y_true
+        return {"MAE_kwh": np.mean(np.abs(e)), "RMSE_kwh": np.sqrt(np.mean(e ** 2)),
+                "total_err_%": 100 * (y_pred.sum() / y_true.sum() - 1)}
+
+    tr_pos = np.flatnonzero(tr)
+    cv_rows, cv_tables, best = [], [], {}
+    # references, scored on the same folds
+    for name in ["Weibull baseline", "Persistence (extra)"]:
+        per_fold = []
+        for a, b in folds:
+            yt = ytr.to_numpy()[b]
+            if name.startswith("Weibull"):
+                _, p_ = weibull_fit_predict(tr_pos[a], tr_pos[b])
+            else:
+                p_ = Xtr["energy_lag1"].to_numpy()[b]
+            per_fold.append(scores(yt, p_))
+        cv_rows.append({"model": name, **pd.DataFrame(per_fold).mean().to_dict(), "best_params": "-"})
+
+    preds = pd.DataFrame(index=X.index[te])
+    preds["y_true"] = y[te].to_numpy()
+    preds["sector"] = feat["sector"][te].to_numpy()
+    preds["sub_block"] = split["sub_block"][te].to_numpy()
+    wb_params, preds["Weibull baseline"] = weibull_fit_predict(tr_pos, np.flatnonzero(te))
+    preds["Persistence (extra)"] = X["energy_lag1"][te].to_numpy()
+    (ROOT / "models").mkdir(exist_ok=True)
+    joblib.dump(wb_params, ROOT / "models/weibull_baseline.pkl")
+
+    for name, est, grid in M.make_estimators(SEED):
+        print(f"tuning {name} ...", flush=True)
+        model, params, _, cv = M.tune_and_fit(name, est, grid, Xtr, ytr, folds, SEED)
+        cv_tables.append(cv)
+        per_fold = []
+        for a, b in folds:  # CV scores of the chosen settings, all three metrics
+            m = clone(model)
+            m.fit(Xtr.iloc[a], ytr.iloc[a])
+            per_fold.append(scores(ytr.to_numpy()[b], clip_energy(m.predict(Xtr.iloc[b]))))
+        cv_rows.append({"model": name, **pd.DataFrame(per_fold).mean().to_dict(), "best_params": params})
+        joblib.dump(model, ROOT / f"models/{name.lower()}.pkl")
+        preds[name] = clip_energy(model.predict(X[te]))
+        best[name] = model
+
+    cvt = pd.DataFrame(cv_rows).set_index("model")
+    base = cvt.loc["Weibull baseline", "RMSE_kwh"]
+    cvt["RMSE_vs_Weibull_%"] = 100 * (cvt["RMSE_kwh"] / base - 1)
+    pd.set_option("display.max_colwidth", 120)
+    report.append(show("Blocked CV on training weeks (mean of 5 folds; test weeks untouched)",
+                       cvt[["MAE_kwh", "RMSE_kwh", "RMSE_vs_Weibull_%", "total_err_%"]].round(2)))
+    report.append(show("Chosen settings", cvt["best_params"].to_string()))
+    report.append(show("All grid results (RMSE kWh)", pd.concat(cv_tables).assign(
+        RMSE=lambda d: (-d["mean_test_score"]).round(2), sd=lambda d: d["std_test_score"].round(2))[
+        ["model", "params", "RMSE", "sd"]].to_string(index=False)))
+    report.append(show("Weibull baseline parameters (fitted on train rows only, sensor height)", wb_params.round(3)))
+
+    rf = best["RandomForest"]
+    imp = pd.Series(rf.feature_importances_, index=X.columns).sort_values(ascending=False)
+    report.append(show("Random forest feature importance (impurity, train)", imp.round(3)))
+
+    preds.to_parquet(ROOT / "features/wind_test_predictions.parquet")
+    (RESULTS / "step5_cv_scores.txt").write_text(cvt.round(3).to_string(), encoding="utf-8")
+    report.append(show("Saved", "models/*.pkl (git-ignored)\nfeatures/wind_test_predictions.parquet "
+                                "(test predictions; NOT scored yet, that is step 6)\nresults/step5_cv_scores.txt"))
+    (RESULTS / "step5_models_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2, 3: step3, 4: step4}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5}[args.step]()
 
 
 if __name__ == "__main__":
