@@ -14,6 +14,8 @@ python run_wind.py --step 4
 python run_wind.py --step 5   # ~9 min, mostly SVR tuning
 python run_wind.py --step 6
 python run_wind.py --step 7   # sensitivity, ~1.5 min
+python run_wind.py --step 8   # LSTM, ~15 min; re-runs step 6
+python run_wind.py --step 9   # export for the wind + solar step
 ```
 
 Each step stops so its output can be reviewed. Choices not yet made sit as `None` in `CONFIG` in `run_wind.py`, and any step that needs one stops instead of guessing.
@@ -34,6 +36,8 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 | 5 Models | done |
 | 6 Evaluate | done |
 | 7 Sensitivity to assumptions | done |
+| 8 LSTM | done |
+| 9 Export for placement | done |
 
 ## Assumptions and findings so far
 
@@ -91,6 +95,24 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 - **What holds in all 8 scenarios.** East is the largest energy sector (55–70% of energy) and ESE is second (12–14%). The best tree model beats the Weibull baseline by 42–52% RMSE but persistence only by 7–8%, and it undercounts total test energy by 5–7%. The Weibull baseline undercounts by 20–29%.
 - **Not varied.** Site elevation: ±50 m changes energy by under 1%.
 - **Per-year energy** extrapolates the record (74.8% of slots, one partial monsoon) to 8,760 h, so it is indicative only.
+
+### Step 8 LSTM
+
+- **Inputs.** The same information as the other models: 6 past steps (3 h) of speed, gust, energy, direction, time, temperature, pressure and density, taken only within the same block. Plus the current step's direction, time, month, temperature, pressure and density. Never the current step's wind speed.
+- **Network.** LSTM, then dense layers, with a linear output clipped to ≥ 0.
+- **Training.** The same 5 blocked CV folds with early stopping. The final model is trained on all training weeks. Seed 42.
+- **v1 failed.** It used a relu output that died and predicted 0 for whole sectors and weeks. That was visible on CV (worse than persistence), but v1 had already been scored on the test weeks; its numbers are kept in `results/step8_lstm_v1_report.txt`. v2 changed only the output layer and was judged on CV before its test result was read.
+- **Result.** CV RMSE 21.79 kWh, between XGBoost (21.17) and persistence (23.22). On the test weeks: RMSE 24.68 kWh, about equal to persistence and worse than the tree models; total energy −7.2%. It spreads small amounts of energy into calm sectors, so its MAE is the highest of the models after Weibull.
+
+### Step 9 export
+
+`results/wind_rose_export.json` (committed; a `.csv` copy is git-ignored) holds one row per sector:
+- frequency, mean speed and Weibull k/A (sensor height);
+- wind power density and the turbine-independent energy share;
+- time above cut-in and the placeholder turbine's energy share and MWh per year;
+- the min–max of the energy share over the 8 step-7 scenarios.
+
+It also carries the site, the period, every assumption, column definitions and caveats, ready for the combined wind + solar placement step.
 
 ## Limits
 

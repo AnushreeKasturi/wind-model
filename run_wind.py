@@ -693,13 +693,91 @@ def step8() -> None:
     step6()
 
 
+def step9() -> None:
+    """Per-sector wind table for the combined wind + solar placement step."""
+    import copy
+    import itertools
+    import json
+
+    feat = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    n = CONFIG["n_sectors"]
+    stats_tab = F.sector_table(feat, n)
+    tgt = F.build_energy_target(feat, CONFIG)
+    hours = tgt["energy_kwh"].notna().sum() * CONFIG["step_hours"]
+
+    out = pd.DataFrame(index=stats_tab.index)
+    out["direction"] = V.COMPASS_16 if n == 16 else [f"{c:g}" for c in stats_tab["centre_deg"]]
+    out["centre_deg"] = stats_tab["centre_deg"]
+    out["frequency_pct"] = stats_tab["frequency_%"]
+    out["mean_speed_ms_sensor"] = stats_tab["mean_speed"]
+    out["weibull_k"] = stats_tab["weibull_k"]
+    out["weibull_A_ms_sensor"] = stats_tab["weibull_A"]
+    out["wind_power_density_wm2_sensor"] = stats_tab["mean_wpd_w_m2"]
+    out["wind_energy_share_pct_sensor"] = stats_tab["energy_share_%"]
+    g = tgt.groupby("sector")
+    out["time_above_cut_in_pct"] = 100 * g["above_cut_in"].mean()
+    e = g["energy_kwh"].sum().reindex(out.index, fill_value=0)
+    out["turbine_energy_share_pct"] = 100 * e / e.sum()
+    out["turbine_energy_mwh_per_year"] = e / 1000 / hours * 8760
+
+    # range of each sector's turbine-energy share over the step-7 scenarios
+    shares = []
+    for (tname, tcfg), h, a in itertools.product(TURBINES.items(), SENSITIVITY["sensor_height_m"],
+                                                 SENSITIVITY["shear_alpha"]):
+        cfg = copy.deepcopy(CONFIG); cfg.update(copy.deepcopy(tcfg))
+        cfg["sensor_height_m"], cfg["shear_alpha"] = h, a
+        es = F.build_energy_target(feat, cfg).groupby("sector")["energy_kwh"].sum().reindex(out.index, fill_value=0)
+        shares.append(100 * es / es.sum())
+    shares = pd.concat(shares, axis=1)
+    out["turbine_energy_share_pct_min"] = shares.min(axis=1)
+    out["turbine_energy_share_pct_max"] = shares.max(axis=1)
+    out = out.round(4)
+
+    pc = CONFIG["power_curve"]
+    meta = {
+        "site": {"lat": CONFIG["site"]["lat"], "lon": CONFIG["site"]["lon"],
+                 "elevation_m_assumed": CONFIG["site_elevation_m"]},
+        "period": f"{feat.index.min()} to {feat.index.max()} (interval-end stamps, 5 blocks, 74.8% of 30-min slots)",
+        "n_sectors": n, "sector_width_deg": 360 / n, "sector_0_centred_on": "north",
+        "direction_convention": "direction the wind blows FROM, as logged by the station vane",
+        "assumptions": {
+            "sensor_height_m": f"{CONFIG['sensor_height_m']:g} (ASSUMED)",
+            "hub_height_m": f"{CONFIG['hub_height_m']:g} (PLACEHOLDER)",
+            "shear_alpha": round(CONFIG["shear_alpha"], 4),
+            "turbine": f"{pc['name']}: cut-in {pc['v_cut_in']}, rated {pc['rated_kw']:g} kW at {pc['v_rated']}, "
+                       f"cut-out {pc['v_cut_out']} m/s",
+            "air_density": "station pressure from sea-level Bar (hypsometric), rho = P/(R_d T), dry air",
+        },
+        "columns": {
+            "frequency_pct": "share of 30-min steps from this sector",
+            "mean_speed_ms_sensor / weibull_*": "at sensor height; Weibull by interval-censored MLE on all data",
+            "wind_power_density_wm2_sensor": "mean of 0.5 rho v^3 per step, at sensor height",
+            "wind_energy_share_pct_sensor": "sector share of total wind power at the sensor (turbine-independent)",
+            "time_above_cut_in_pct": "share of the sector's steps with hub speed >= cut-in (placeholder turbine)",
+            "turbine_energy_*": "placeholder turbine; per year = record extrapolated to 8760 h (indicative)",
+            "turbine_energy_share_pct_min/max": "range over the 8 step-7 scenarios",
+        },
+        "caveats": [
+            "single site, single sensor, short record with one partial monsoon (Aug 2024 missing)",
+            "very low wind: mean 2.4 m/s at the sensor",
+            "energy depends on placeholder sensor height, hub height, shear and turbine (see step 7)",
+            "vane alignment unverified: E in monsoon / NW in winter is the reverse of Bengaluru climatology; "
+            "if the vane is ~180 deg off, rotate the rose",
+        ],
+        "sectors": out.reset_index().to_dict(orient="records"),
+    }
+    (RESULTS / "wind_rose_export.json").write_text(json.dumps(meta, indent=2, default=str), encoding="utf-8")
+    out.to_csv(RESULTS / "wind_rose_export.csv")
+    show("Wind rose export (results/wind_rose_export.json, committed; .csv copy git-ignored)", out.to_string())
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6, 7, 8])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6, 7, 8, 9])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9}[args.step]()
 
 
 if __name__ == "__main__":
