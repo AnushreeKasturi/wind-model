@@ -216,3 +216,75 @@ def weibull_fit_predict(feat: pd.DataFrame, fit_rows: np.ndarray, pred_rows: np.
     pred = weibull_baseline_predict(params, f_pred["sector"], f_pred["rho"], cfg,
                                     F.weibull_expected_power, curve, shear, F.density_factor)
     return params, pred.to_numpy()
+
+
+# ---------------------------------------------------------------- step 8: LSTM
+SEQ_LEN = 6  # 30-min steps of history (3 h), same window as the tree models
+SEQ_COLS = ["wind_speed", "gust_speed", "energy_kwh", "dir_sin", "dir_cos",
+            "hour_sin", "hour_cos", "temp_c", "p_station_hpa", "rho"]
+NOW_COLS = ["dir_sin", "dir_cos", "hour_sin", "hour_cos", "month_sin", "month_cos",
+            "temp_c", "p_station_hpa", "rho"]
+
+
+def build_sequences(feat: pd.DataFrame, tgt: pd.DataFrame, rows: pd.Index) -> tuple[np.ndarray, np.ndarray]:
+    """For each timestamp in `rows`: past SEQ_LEN steps (t-6..t-1) of SEQ_COLS
+    and the current step's NOW_COLS (no wind speed, gust or energy at t).
+    Rows must have SEQ_LEN steps of history inside the same block."""
+    base = feat.copy()
+    base["energy_kwh"] = tgt["energy_kwh"]
+    rad = np.deg2rad(base["wind_dir_deg"])
+    base["dir_sin"], base["dir_cos"] = np.sin(rad).fillna(0.0), np.cos(rad).fillna(0.0)
+    pos = base.index.get_indexer(rows)
+    if (pos < SEQ_LEN).any():
+        raise ValueError("row without enough history")
+    blk = base["block_id"].to_numpy()
+    if not all((blk[p - SEQ_LEN:p] == blk[p]).all() for p in pos):
+        raise ValueError("history crosses a block gap")
+    vals = base[SEQ_COLS].to_numpy(dtype="float32")
+    seq = np.stack([vals[p - SEQ_LEN:p] for p in pos])
+    now = base[NOW_COLS].to_numpy(dtype="float32")[pos]
+    return seq, now
+
+
+class SeqScaler:
+    """Standardise sequence and current-step inputs with train statistics."""
+    def fit(self, seq, now):
+        flat = seq.reshape(-1, seq.shape[-1])
+        self.sm, self.ss = flat.mean(0), flat.std(0) + 1e-6
+        self.nm, self.ns = now.mean(0), now.std(0) + 1e-6
+        return self
+
+    def transform(self, seq, now):
+        return (seq - self.sm) / self.ss, (now - self.nm) / self.ns
+
+
+def make_lstm(seq_shape, now_dim: int, units: int, lr: float):
+    import keras
+    from keras import layers
+    s_in = keras.Input(shape=seq_shape, name="history")
+    n_in = keras.Input(shape=(now_dim,), name="now")
+    h = layers.LSTM(units)(s_in)
+    x = layers.Concatenate()([h, n_in])
+    x = layers.Dense(32, activation="relu")(x)
+    # linear output; predictions are clipped to >= 0 afterwards. (v1 used relu
+    # here and collapsed to 0 for whole regimes: a dead output unit.)
+    out = layers.Dense(1)(x)
+    m = keras.Model([s_in, n_in], out)
+    m.compile(optimizer=keras.optimizers.Adam(lr), loss="mse")
+    return m
+
+
+def fit_lstm(seq_tr, now_tr, y_tr, units, lr, epochs, seed, seq_val=None, now_val=None, y_val=None):
+    """Train one LSTM (y scaled to [0, 1] by the caller). With validation data,
+    stops early on val loss and returns the best epoch."""
+    import keras
+    keras.utils.set_random_seed(seed)
+    m = make_lstm(seq_tr.shape[1:], now_tr.shape[1], units, lr)
+    cb, val = [], None
+    if seq_val is not None:
+        cb = [keras.callbacks.EarlyStopping(monitor="val_loss", patience=8, restore_best_weights=True)]
+        val = ([seq_val, now_val], y_val)
+    hist = m.fit([seq_tr, now_tr], y_tr, validation_data=val, epochs=epochs, batch_size=128,
+                 shuffle=True, verbose=0, callbacks=cb)
+    best_epoch = int(np.argmin(hist.history["val_loss"]) + 1) if val is not None else epochs
+    return m, best_epoch

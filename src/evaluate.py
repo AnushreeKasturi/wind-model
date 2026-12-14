@@ -50,8 +50,8 @@ def plot_roses(sec: pd.DataFrame, models: list[str], centres: np.ndarray, path, 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    colors = ["#E45756", "#9D755D", "#54A24B", "#4C78A8", "#B279A2"]
-    markers = ["o", "s", "^", "D", "v"]
+    colors = ["#E45756", "#9D755D", "#54A24B", "#4C78A8", "#B279A2", "#F58518"]
+    markers = ["o", "s", "^", "D", "v", "P"]
     n = len(centres)
     theta = np.deg2rad(centres)
     ring = np.append(theta, theta[0])
@@ -69,7 +69,7 @@ def plot_roses(sec: pd.DataFrame, models: list[str], centres: np.ndarray, path, 
     floor = 1e-3
     bx.bar(x, np.maximum(sec["y_true"], floor), color="#c9c9c9", label="measured")
     for i, (m, c, mk) in enumerate(zip(models, colors, markers)):
-        bx.scatter(x + (i - 2) * 0.12, np.maximum(sec[m], floor), color=c, marker=mk, s=22, label=m, zorder=3)
+        bx.scatter(x + (i - (len(models) - 1) / 2) * 0.12, np.maximum(sec[m], floor), color=c, marker=mk, s=22, label=m, zorder=3)
     bx.set_yscale("log")
     bx.set_xticks(x, [f"{c:g}" for c in centres], rotation=90)
     bx.set(xlabel="sector centre (deg)", ylabel="energy (MWh, log scale)", title="Same, log scale (values below 0.001 MWh drawn at 0.001)")

@@ -4,6 +4,7 @@ data/
 *.csv
 *.parquet
 models/*.pkl
+models/*.keras
 .env
 
 # Python

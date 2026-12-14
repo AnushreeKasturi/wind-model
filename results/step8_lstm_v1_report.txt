@@ -1,0 +1,17 @@
+LSTM v1 (superseded): output layer Dense(1, relu). It collapsed to predicting 0 in whole sectors and weeks (dead ReLU); CV RMSE 24.80 kWh, worse than persistence (23.22) on the training weeks. It was also scored on the test weeks before the fault was found: test RMSE 26.01 kWh, total energy -27.6%. v2 changes only the output layer to linear (predictions clipped to >= 0 afterwards) and is judged on CV first.
+
+
+=== LSTM setup ===
+History: 6 past steps (3 h) of ['wind_speed', 'gust_speed', 'energy_kwh', 'dir_sin', 'dir_cos', 'hour_sin', 'hour_cos', 'temp_c', 'p_station_hpa', 'rho'], taken only within the same block.
+Current step: ['dir_sin', 'dir_cos', 'hour_sin', 'hour_cos', 'month_sin', 'month_cos', 'temp_c', 'p_station_hpa', 'rho'] (no wind speed, gust or energy at t).
+Network: LSTM(units) on history -> concat current-step inputs -> Dense(32, relu) -> Dense(1, relu). Inputs standardised with training-fold statistics; target divided by rated energy per step. MSE loss (matches RMSE). Tuning: same 5 blocked CV folds, early stopping on the validation fold (patience 8); the final model is trained on all training rows for the median best epoch. Seed 42. Rows: train 11824, test 3296 (same as step 5).
+
+=== Blocked CV on training weeks (RMSE kWh; step 5 for reference: XGBoost 21.17, random forest 21.43, persistence 23.22, Weibull 33.44) ===
+ units  lr  cv_RMSE_kwh    sd  median_best_epoch
+    16 0.0    24.799999  2.93                 25
+    16 0.0    31.200001 15.34                 21
+    32 0.0    38.180000 14.46                  4
+    32 0.0    42.389999 11.11                  1
+
+=== Chosen ===
+units 16, lr 0.001, 25 epochs; test predictions added to step 6

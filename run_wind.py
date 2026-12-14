@@ -463,6 +463,8 @@ def step6() -> None:
     n = CONFIG["n_sectors"]
     labels = F.sector_labels(n)
     models = ["Weibull baseline", "Persistence (extra)", "SVR", "RandomForest", "XGBoost"]
+    if "LSTM" in preds.columns:
+        models.append("LSTM")
 
     t = E.metrics_table(preds, models, labels)
     t.to_csv(RESULTS / "wind_metrics.csv", index=False)
@@ -624,13 +626,80 @@ def step7() -> None:
     (RESULTS / "step7_sensitivity_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+def step8() -> None:
+    """LSTM on the same information, split and CV as step 5."""
+    import os
+    os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+    import joblib
+
+    report = []
+    feat_all = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    tgt_all = pd.read_parquet(ROOT / "features/wind_target.parquet")
+    feat, tgt, split, X, y, _ = load_step5_frame()   # same rows as the other models
+    tr = (split["role"] == "train").to_numpy()
+    te = (split["role"] == "test").to_numpy()
+    cap = CONFIG["power_curve"]["rated_kw"] * CONFIG["step_hours"]
+    seq, now = M.build_sequences(feat_all, tgt_all, X.index)
+    yv = (y.to_numpy(dtype="float32") / cap)  # target scaled to [0, 1]
+    seq_tr, now_tr, y_tr = seq[tr], now[tr], yv[tr]
+    folds = M.blocked_cv_folds(split["sub_block"][tr], split["role"][tr], CONFIG["cv_folds"], CONFIG["buffer_steps"])
+
+    report.append(show("LSTM setup", (
+        f"History: {M.SEQ_LEN} past steps (3 h) of {M.SEQ_COLS}, taken only within the same block.\n"
+        f"Current step: {M.NOW_COLS} (no wind speed, gust or energy at t).\n"
+        "Network: LSTM(units) on history -> concat current-step inputs -> Dense(32, relu) -> Dense(1, linear), "
+        "clipped to >= 0 (v2; v1 used a relu output that died, see step8_lstm_v1_report.txt). "
+        "Inputs standardised with training-fold statistics; target divided by rated energy per step. "
+        "MSE loss (matches RMSE). Tuning: same 5 blocked CV folds, early stopping on the validation fold "
+        "(patience 8); the final model is trained on all training rows for the median best epoch. Seed 42. "
+        f"Rows: train {tr.sum()}, test {te.sum()} (same as step 5).")))
+
+    grid = [{"units": u, "lr": lr} for u in [16, 32] for lr in [1e-3, 3e-3]]
+    cv_rows = []
+    for g in grid:
+        fold_rmse, epochs = [], []
+        for a, b in folds:
+            sc = M.SeqScaler().fit(seq_tr[a], now_tr[a])
+            sa, na = sc.transform(seq_tr[a], now_tr[a])
+            sb, nb = sc.transform(seq_tr[b], now_tr[b])
+            m, ep = M.fit_lstm(sa, na, y_tr[a], g["units"], g["lr"], 80, SEED, sb, nb, y_tr[b])
+            p_ = np.clip(m.predict([sb, nb], verbose=0).ravel(), 0, 1)
+            fold_rmse.append(np.sqrt(np.mean((p_ - y_tr[b]) ** 2)) * cap)
+            epochs.append(ep)
+        cv_rows.append({**g, "cv_RMSE_kwh": np.mean(fold_rmse), "sd": np.std(fold_rmse),
+                        "median_best_epoch": int(np.median(epochs))})
+        print(f"  {g}: CV RMSE {np.mean(fold_rmse):.2f} kWh", flush=True)
+    cv = pd.DataFrame(cv_rows)
+    best = cv.loc[cv["cv_RMSE_kwh"].idxmin()]
+    report.append(show("Blocked CV on training weeks (RMSE kWh; step 5 for reference: XGBoost 21.17, "
+                       "random forest 21.43, persistence 23.22, Weibull 33.44)",
+                       cv.assign(lr=cv["lr"].map("{:g}".format)).round(2).to_string(index=False)))
+
+    sc = M.SeqScaler().fit(seq_tr, now_tr)
+    s_all, n_all = sc.transform(seq, now)
+    model, _ = M.fit_lstm(s_all[tr], n_all[tr], y_tr, int(best["units"]), float(best["lr"]),
+                          int(best["median_best_epoch"]), SEED)
+    model.save(ROOT / "models/lstm.keras")
+    joblib.dump(sc, ROOT / "models/lstm_scaler.pkl")
+    pred = np.clip(model.predict([s_all[te], n_all[te]], verbose=0).ravel(), 0, 1) * cap
+
+    preds = pd.read_parquet(ROOT / "features/wind_test_predictions.parquet")
+    preds["LSTM"] = pd.Series(pred, index=X.index[te]).reindex(preds.index).to_numpy()
+    preds.to_parquet(ROOT / "features/wind_test_predictions.parquet")
+    report.append(show("Chosen", f"units {int(best['units'])}, lr {best['lr']:g}, "
+                                 f"{int(best['median_best_epoch'])} epochs; test predictions added to step 6"))
+    (RESULTS / "step8_lstm_report.txt").write_text("".join(report), encoding="utf-8")
+    print("\nRe-running step 6 with the LSTM included ...")
+    step6()
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6, 7])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6, 7, 8])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8}[args.step]()
 
 
 if __name__ == "__main__":
