@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from src import features as F  # noqa: E402
+from src import models as M  # noqa: E402
 from src import validate as V  # noqa: E402
 
 SEED = 42
@@ -46,6 +47,11 @@ CONFIG = {
     # PLACEHOLDER generic 1.5 MW pitch-regulated curve (not a real turbine).
     "power_curve": {"name": "generic 1.5 MW (PLACEHOLDER)", "rated_kw": 1500.0,
                     "v_cut_in": 3.5, "v_rated": 12.0, "v_cut_out": 25.0},
+    # --- step 4 (decided): weekly sub-blocks ------------------------------
+    "test_every": 5,            # every 5th weekly sub-block is test ...
+    "test_offset": 2,           # ... starting from the 3rd (fixed, not random)
+    "buffer_steps": 48,         # 1 day purged on each side of held-out weeks
+    "cv_folds": 5,
 }
 
 DATA = ROOT / "data"
@@ -276,13 +282,65 @@ def step3() -> None:
     (RESULTS / "step3_target_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+def step4() -> None:
+    report = []
+    feat = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    tgt = pd.read_parquet(ROOT / "features/wind_target.parquet")
+    df = feat[["block_id", "sector"]].join(tgt[["energy_kwh", "above_cut_in"]])
+    df["sub_block"] = M.weekly_sub_blocks(df.index, df["block_id"])
+    df["role"] = M.assign_roles(df["sub_block"], CONFIG["test_every"], CONFIG["test_offset"],
+                                CONFIG["buffer_steps"])
+    df["cv_fold"] = M.cv_fold_ids(df["sub_block"], df["role"], CONFIG["cv_folds"])
+    df[["block_id", "sub_block", "role", "cv_fold"]].to_parquet(ROOT / "features/wind_split.parquet")
+
+    report.append(show("Why this split", (
+        "The brief asked for the 2024 blocks as test. With the corrected timestamps the record has only "
+        "5 blocks, and blocks 1-3 (2024) hold ~68% of rows and nearly all the energy, so training would "
+        "never see the easterly monsoon regime. Agreed instead (user decision): cut each block into calendar "
+        f"weeks (Mon-Sun; fragments < 1 day merged into a neighbour), hold out every {CONFIG['test_every']}th "
+        f"week in time order starting at week {CONFIG['test_offset']} (deterministic, no shuffling), and purge "
+        f"{CONFIG['buffer_steps'] // 48} day(s) of rows on each side of every test week so neighbouring "
+        "half-hours do not leak across. Test rows are never used for features, tuning or model selection.")))
+
+    roles = df["role"].value_counts().reindex(["train", "buffer", "test"])
+    e = df.groupby("role")["energy_kwh"].sum().reindex(roles.index) / 1000
+    report.append(show("Rows and energy by role", pd.DataFrame({
+        "rows": roles, "rows_%": (100 * roles / len(df)).round(1),
+        "energy_mwh": e.round(1), "energy_%": (100 * e / e.sum()).round(1),
+        "share_above_cut_in_%": (100 * df.groupby("role")["above_cut_in"].mean()).reindex(roles.index).round(1),
+    })))
+
+    tab = M.split_table(df)
+    report.append(show(f"Sub-blocks ({len(tab)}; {int((tab['role'] == 'test').sum())} test)", tab.assign(**tab.select_dtypes("number").round(2)).to_string()))
+
+    m = df.groupby([df.index.to_period("M"), "role"]).size().unstack(fill_value=0).reindex(
+        columns=["train", "buffer", "test"], fill_value=0)
+    report.append(show("Rows per month by role", m))
+
+    sec = df.groupby(["sector", "role"]).size().unstack(fill_value=0).reindex(columns=["train", "test"], fill_value=0)
+    sec["test_%"] = (100 * sec["test"] / sec.sum(axis=1)).round(1)
+    sec.index = [f"{F.sector_labels(CONFIG['n_sectors'])[int(i)]}" for i in sec.index]
+    report.append(show("Steps per sector by role", sec))
+
+    folds = M.blocked_cv_folds(df["sub_block"], df["role"], CONFIG["cv_folds"], CONFIG["buffer_steps"])
+    report.append(show("Blocked CV inside train (positional sizes)", pd.DataFrame(
+        [{"fold": i, "train_rows": len(a), "val_rows": len(b),
+          "val_weeks": int(tab[(tab["role"] == "train") & (tab["cv_fold"] == i)].shape[0])}
+         for i, (a, b) in enumerate(folds)]).set_index("fold")))
+
+    (RESULTS / "step4_split.txt").write_text(tab.assign(**tab.select_dtypes("number").round(3)).to_string(), encoding="utf-8")
+    report.append(show("Saved", "features/wind_split.parquet (role per row)\nresults/step4_split.txt "
+                                "(which sub-block went to train/test, with CV fold)"))
+    (RESULTS / "step4_split_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2, 3: step3}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4}[args.step]()
 
 
 if __name__ == "__main__":

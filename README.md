@@ -10,6 +10,7 @@ pip install -r requirements.txt
 python run_wind.py --step 1
 python run_wind.py --step 2
 python run_wind.py --step 3
+python run_wind.py --step 4
 ```
 
 Each step stops so its output can be reviewed. Choices not yet made sit as `None` in `CONFIG` in `run_wind.py`, and any step that needs one stops instead of guessing.
@@ -26,7 +27,7 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 | 1 Load and validate | done |
 | 2 Features | done |
 | 3 Target | done (on placeholder assumptions) |
-| 4 Block split | not started |
+| 4 Block split | done |
 | 5 Models | not started |
 | 6 Evaluate | not started |
 
@@ -56,3 +57,12 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 - **Target A** is the power curve applied to each 30-min step: 71% of steps give zero energy, and the capacity factor is 2.2%.
 - **Target B** is Weibull energy per sector: the hub-scaled Weibull is integrated over the power curve and multiplied by sector frequency × steps × 0.5 h. Step 3 shows it on all blocks for description only. The models' baseline refits it on training blocks.
 - **Rounding near cut-in.** Speeds are logged in 1 mph steps, and the 2.7 m/s bin scales to 3.47 m/s at the hub, just under the cut-in. Moving the cut-in from 3.5 to 3.4 m/s raises the time above cut-in from 29% to 41% but energy by only 3%. Read per-sector time above cut-in with that in mind.
+
+### Step 4 split (decided: weekly sub-blocks)
+
+- The brief suggested testing on the 2024 blocks. That would hold out ~68% of the rows and nearly all the energy, and training would never see the easterly monsoon wind. So instead:
+- **Weeks.** Each of the 5 contiguous blocks is cut into calendar weeks, Monday to Sunday (49 sub-blocks). Fragments shorter than a day are merged into the previous week.
+- **Test set.** Every 5th week in time order, starting with the 3rd, is test: 10 weeks, 20.6% of rows. The choice is fixed and nothing is shuffled. The test set includes 2 monsoon weeks, which hold 61.6 of its 69.9 MWh.
+- **Buffer.** Rows within 1 day of a test week (5.4% of rows) are dropped from training.
+- **Tuning.** Cross-validation runs on the training weeks only: 5 folds using the same every-5th-week pattern, with the same 1-day buffer around validation weeks.
+- **Record.** Which week went to train, test or which CV fold is listed in `results/step4_split.txt`, with the role of each row in `features/wind_split.parquet`.
