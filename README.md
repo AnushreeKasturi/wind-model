@@ -12,6 +12,7 @@ python run_wind.py --step 2
 python run_wind.py --step 3
 python run_wind.py --step 4
 python run_wind.py --step 5   # ~9 min, mostly SVR tuning
+python run_wind.py --step 6
 ```
 
 Each step stops so its output can be reviewed. Choices not yet made sit as `None` in `CONFIG` in `run_wind.py`, and any step that needs one stops instead of guessing.
@@ -29,8 +30,8 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 | 2 Features | done |
 | 3 Target | done (on placeholder assumptions) |
 | 4 Block split | done |
-| 5 Models | done (CV only; test scored in step 6) |
-| 6 Evaluate | not started |
+| 5 Models | done |
+| 6 Evaluate | done |
 
 ## Assumptions and findings so far
 
@@ -75,3 +76,15 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 - **Weibull baseline.** Per-sector Weibull fitted on training rows only, scaled to hub height and each step's density, then integrated over the power curve. It predicts the expected energy for the step's sector.
 - **Persistence (extra reference).** Energy at t = energy at t−1, the standard benchmark for a short-term forecast.
 - **Models.** SVR (RBF, X and y standardised), random forest (sklearn) and XGBoost, tuned by grid search on the 5 blocked CV folds and scored by RMSE. Predictions are clipped to [0, rated × 0.5 h]. Seed 42.
+
+### Step 6 evaluation
+
+- **Metrics.** MAE and RMSE of per-step energy and % error in total energy, per sector and overall, on the 10 test weeks. Each model is compared against the Weibull baseline in the same scope. Sectors where the baseline's RMSE is about 0 get no ratio.
+- **Files.** `results/wind_metrics.csv` is written but git-ignored by the `*.csv` rule. The same table is committed as `results/wind_metrics.txt`. The full report is `results/step6_evaluation_report.txt`, and the figure is `results/figures/wind_rose_test_pred_vs_measured.png`.
+
+## Limits
+
+- **One site, one sensor, short record.** 5 blocks from Nov 2023 to Feb 2025, 74.8% of slots, one partial monsoon. The 10 test weeks get most of their energy from 2 monsoon weeks.
+- **Very low wind.** Mean speed is 2.4 m/s at the sensor, 71% of steps produce zero energy, and the capacity factor is about 2% on the placeholder turbine.
+- **Placeholder assumptions.** Every energy figure depends on the assumed sensor height, hub height, shear and power curve, and on the unverified vane alignment.
+- **Forecasts, not climatology.** The models forecast 30 min ahead from past wind. They do not give a long-term energy rose by themselves.

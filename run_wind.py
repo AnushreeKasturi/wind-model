@@ -18,6 +18,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+from src import evaluate as E  # noqa: E402
 from src import features as F  # noqa: E402
 from src import models as M  # noqa: E402
 from src import validate as V  # noqa: E402
@@ -446,13 +447,71 @@ def step5() -> None:
     (RESULTS / "step5_models_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+def step6() -> None:
+    report = []
+    preds = pd.read_parquet(ROOT / "features/wind_test_predictions.parquet")
+    n = CONFIG["n_sectors"]
+    labels = F.sector_labels(n)
+    models = ["Weibull baseline", "Persistence (extra)", "SVR", "RandomForest", "XGBoost"]
+
+    t = E.metrics_table(preds, models, labels)
+    t.to_csv(RESULTS / "wind_metrics.csv", index=False)
+    (RESULTS / "wind_metrics.txt").write_text(t.round(3).to_string(index=False), encoding="utf-8")
+
+    ov = t[t["scope"] == "overall"].set_index("model")
+    report.append(show(f"TEST weeks, overall ({len(preds)} steps, {preds['sub_block'].nunique()} weeks)",
+                       ov[["MAE_kwh", "RMSE_kwh", "RMSE_vs_baseline_%", "measured_mwh", "predicted_mwh",
+                           "total_err_%"]].round(2)))
+
+    for metric in ["total_err_%", "RMSE_kwh", "RMSE_vs_baseline_%"]:
+        w = t[t["scope"] != "overall"].pivot(index="scope", columns="model", values=metric)
+        w = w.reindex(labels)[models]
+        if metric == "total_err_%":
+            w.insert(0, "measured_mwh", t[(t["model"] == models[0]) & (t["scope"] != "overall")]
+                     .set_index("scope")["measured_mwh"].reindex(labels))
+            w.insert(0, "n_steps", t[(t["model"] == models[0]) & (t["scope"] != "overall")]
+                     .set_index("scope")["n_steps"].reindex(labels))
+        report.append(show(f"Per sector: {metric}", w.round(2)))
+
+    sec = E.sector_energy(preds, ["y_true", *models], n)
+    share = 100 * sec / sec.sum()
+    share.index = labels
+    report.append(show("Wind rose: share of test energy per sector (%)", share.round(1)))
+
+    wk = preds.groupby("sub_block")[["y_true", *models]].sum() / 1000
+    wk_err = (100 * (wk[models].div(wk["y_true"], axis=0) - 1)).round(1)
+    wk_err.insert(0, "measured_mwh", wk["y_true"].round(2))
+    report.append(show("Per test week: measured MWh and total error % (shows how few weeks drive the result)", wk_err))
+
+    centres = np.array([float(x) for x in labels])
+    E.plot_roses(sec, models, centres, RESULTS / "figures/wind_rose_test_pred_vs_measured.png",
+                 "Test weeks: measured vs predicted energy per sector (placeholder 1.5 MW turbine, 80 m hub)")
+    report.append(show("WARNING: how far these results can be trusted", (
+        "* Single site, single sensor: nothing here transfers to other locations, and turbine/panel "
+        "placement cannot be compared across sites with this record.\n"
+        "* Short record: 5 blocks, Nov 2023 - Feb 2025, 74.8% of slots, one partial monsoon (Aug 2024 "
+        "missing). Test = 10 weeks; 2 monsoon weeks hold most of the test energy, so test totals hinge "
+        "on them.\n"
+        "* Very low wind: mean 2.4 m/s at the sensor; 71% of steps produce zero energy and the placeholder "
+        "turbine's capacity factor is ~2%. Percentage errors in sectors with tiny energy are unstable.\n"
+        "* Energy rests on ASSUMPTIONS: 10 m sensor height, 80 m hub, alpha = 1/7, generic 1.5 MW curve "
+        "(PLACEHOLDER), site elevation 900 m. Change any of them and every energy figure changes.\n"
+        "* Direction: the E-in-monsoon / NW-in-winter pattern is the reverse of Bengaluru climatology; "
+        "the vane alignment is unverified. If it is off, the rose is rotated.\n"
+        "* Models are short-term (30-min-ahead) forecasts from past wind; they are not a climatology and "
+        "do not by themselves give a long-term energy rose.")))
+    report.append(show("Saved", "results/wind_metrics.csv (git-ignored by *.csv)\nresults/wind_metrics.txt "
+                                "(same table, committed)\nresults/figures/wind_rose_test_pred_vs_measured.png"))
+    (RESULTS / "step6_evaluation_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6}[args.step]()
 
 
 if __name__ == "__main__":
