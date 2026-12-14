@@ -771,6 +771,62 @@ def step9() -> None:
     show("Wind rose export (results/wind_rose_export.json, committed; .csv copy git-ignored)", out.to_string())
 
 
+def step11() -> None:
+    """Plain-language accuracy: hit rates of the forecasts and the reliability
+    of the energy wind rose. Writes results/wind_accuracy.json for the README
+    and the web page."""
+    import json
+
+    report = []
+    preds = pd.read_parquet(ROOT / "features/wind_test_predictions.parquet")
+    models = [m for m in ["RandomForest", "XGBoost", "LSTM", "SVR", "Persistence (extra)", "Weibull baseline"]
+              if m in preds.columns]
+    acc = E.accuracy_summary(preds, models)
+    report.append(show(f"How often the forecast is close (test: {acc.attrs['n_steps']} half-hours in "
+                       f"{acc.attrs['n_weeks']} weeks; {acc.attrs['n_producing']} with >= 5 kWh)", acc.round(2)))
+
+    feat = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    tgt = pd.read_parquet(ROOT / "features/wind_target.parquet")
+    split = pd.read_parquet(ROOT / "features/wind_split.parquet")
+    names = V.COMPASS_16 if CONFIG["n_sectors"] == 16 else F.sector_labels(CONFIG["n_sectors"])
+    rose_e = E.rose_bootstrap(split["sub_block"], feat["sector"], tgt["energy_kwh"], CONFIG["n_sectors"])
+    rose_t = E.rose_bootstrap(split["sub_block"], feat["sector"], pd.Series(1.0, index=feat.index), CONFIG["n_sectors"])
+    rose = pd.DataFrame({"direction": names,
+                         "time_pct": rose_t["share_pct"], "time_p05": rose_t["p05"], "time_p95": rose_t["p95"],
+                         "energy_pct": rose_e["share_pct"], "energy_p05": rose_e["p05"], "energy_p95": rose_e["p95"],
+                         "energy_top_pct": rose_e["top_pct"]})
+    report.append(show("Energy wind rose reliability (all 49 weeks resampled 2000x; 90% range)", rose.round(1).to_string()))
+
+    per = np.where(feat.index < pd.Timestamp("2024-07-01"), "Nov 2023 - Jun 2024", "Jul 2024 - Feb 2025")
+    halves = (pd.DataFrame({"p": per, "s": feat["sector"], "e": tgt["energy_kwh"]})
+              .pivot_table(index="s", columns="p", values="e", aggfunc="sum", fill_value=0))
+    halves = 100 * halves / halves.sum()
+    halves.index = [names[int(i)] for i in halves.index]
+    report.append(show("Energy share by period (does the rose hold in both halves?)", halves.round(1)))
+
+    sens = pd.read_csv(RESULTS / "wind_sensitivity.csv") if (RESULTS / "wind_sensitivity.csv").exists() else None
+    out = {
+        "test": acc.attrs,
+        "models": acc.round(2).reset_index().to_dict(orient="records"),
+        "rose": rose.round(2).to_dict(orient="records"),
+        "halves": {c: halves[c].round(2).to_dict() for c in halves.columns},
+        "e_share_range_over_assumptions": (
+            [round(float(sens["E_sector_share_%"].min()), 1), round(float(sens["E_sector_share_%"].max()), 1)]
+            if sens is not None else None),
+        "definitions": {
+            "within_X": "|predicted - measured| <= max(X% of measured, a small kWh floor), per half-hour",
+            "produce_or_not_correct": "predicted and measured agree on >= 5 kWh vs < 5 kWh",
+            "producing_steps_within_25pct": "only half-hours with >= 5 kWh measured",
+            "total_energy_accuracy": "100 - |% error| of the summed test energy",
+            "rose interval": "5th-95th percentile over 2000 resamples of whole weeks; weeks treated as "
+                             "independent, so a lower bound on the real uncertainty",
+        },
+    }
+    (RESULTS / "wind_accuracy.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    report.append(show("Saved", "results/wind_accuracy.json (used by the README and web/index.html)"))
+    (RESULTS / "step11_accuracy_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def step10() -> None:
     """Refresh the data embedded in web/index.html (the browser calculator):
     counts and mean air density per month x sector x logged speed, plus the
@@ -796,17 +852,24 @@ def step10() -> None:
                       lambda m: m.group(1) + blob + m.group(2), html, flags=re.S)
     if n != 1:
         sys.exit("web/index.html: data block not found")
+    acc_file = RESULTS / "wind_accuracy.json"
+    if acc_file.exists():
+        acc = json.dumps(json.loads(acc_file.read_text(encoding="utf-8")), separators=(",", ":"))
+        html, n = re.subn(r'(<script id="acc" type="application/json">).*?(</script>)',
+                          lambda m: m.group(1) + acc + m.group(2), html, flags=re.S)
+        if n != 1:
+            sys.exit("web/index.html: accuracy block not found")
     page.write_text(html, encoding="utf-8")
     show("Web calculator data refreshed", f"{len(data['rec'])} cells, {len(blob)} bytes -> web/index.html")
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    p.add_argument("--step", type=int, required=True, choices=list(range(1, 12)))
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: step10}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: step10, 11: step11}[args.step]()
 
 
 if __name__ == "__main__":

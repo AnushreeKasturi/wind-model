@@ -16,7 +16,8 @@ python run_wind.py --step 6
 python run_wind.py --step 7   # sensitivity, ~1.5 min
 python run_wind.py --step 8   # LSTM, ~15 min; re-runs step 6
 python run_wind.py --step 9   # export for the wind + solar step
-python run_wind.py --step 10  # refresh the data inside web/index.html
+python run_wind.py --step 11  # accuracy summary (results/wind_accuracy.json)
+python run_wind.py --step 10  # refresh the data and accuracy inside web/index.html
 ```
 
 Each step stops so its output can be reviewed. Choices not yet made sit as `None` in `CONFIG` in `run_wind.py`, and any step that needs one stops instead of guessing.
@@ -40,6 +41,7 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 | 8 LSTM | done |
 | 9 Export for placement | done |
 | 10 Web calculator | done |
+| 11 Accuracy summary | done |
 
 ## Assumptions and findings so far
 
@@ -125,6 +127,44 @@ Open the file in a browser; it needs no server. Enter sensor height, site elevat
 - energy by month and a per-direction table, which can be copied as CSV.
 
 It holds the station record aggregated per month × sector × logged speed (counts and mean air density), so the results match the Python pipeline. With the default settings it gives 291 MWh per year and a 2.2% capacity factor, as in step 7. Other elevations rescale density with a standard-atmosphere approximation (T ≈ 297 K). The trained models are not run in the page; their test accuracy is shown for the base settings. `python run_wind.py --step 10` refreshes the embedded data after the pipeline changes.
+
+## Accuracy
+
+Two different things can be "accurate" here:
+- **The calculator and the energy wind rose** add up measured wind. They are exact for this record if the inputs (sensor height, turbine and so on) are right.
+- **The forecasting models** predict the next half-hour, so they have hit rates.
+
+All figures below are on the 10 held-out test weeks (3,296 half-hours, 981 of them producing at least 5 kWh), with the base settings. They come from `python run_wind.py --step 11`, in `results/wind_accuracy.json`.
+
+**How often the forecast is close** ("within 25%" = within 25% of the measured energy, or 10 kWh when the measured value is small):
+
+| Model | Right about producing or not | Within 25% | Producing half-hours within 25% | Total energy accuracy | R² |
+|---|---|---|---|---|---|
+| Random forest | 91% | 84% | 35% | 93% | 0.80 |
+| XGBoost | 91% | 85% | 37% | 93% | 0.79 |
+| LSTM | 77% | 75% | 28% | 93% | 0.77 |
+| SVR | 90% | 83% | 31% | 85% | 0.76 |
+| Persistence (next = now) | 92% | 83% | 36% | 100%* | 0.77 |
+| Weibull baseline | 77% | 72% | 9% | 71% | 0.41 |
+
+\*Persistence repeats the previous half-hour, so its total matches by construction, not by skill.
+
+- **The headline numbers flatter the models.** 70% of half-hours have zero energy, which is easy to predict. When the turbine actually produces, the best model is within 25% only about 35% of the time.
+- **Persistence does as well per half-hour.** The models add little over it, but they are much better than the Weibull climatology.
+- **Weekly totals.** The random forest's weekly total is within 20% in 5 of the 10 test weeks.
+
+**How sure the energy wind rose is.** The ranges are 90% intervals from resampling the 49 weeks 2,000 times. Weeks are treated as independent, so real uncertainty is larger.
+
+| Direction | Share of energy | Likely range |
+|---|---|---|
+| E | 70.0% | 57–78% |
+| ESE | 13.7% | 9–19% |
+| NW | 4.0% | 2–8% |
+| W | 3.9% | 2–7% |
+
+- **East leads every time:** it is the top sector in 100% of resamples, and in both halves of the record (65% in Nov 2023 – Jun 2024, 78% in Jul 2024 – Feb 2025).
+- **The assumptions change the share, not the ranking:** across the step-7 scenarios, east's share is 55–70%.
+- **Not covered:** the vane alignment. If the vane is mounted backwards, the whole rose turns 180°.
 
 ## Limits
 

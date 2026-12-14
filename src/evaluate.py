@@ -77,3 +77,56 @@ def plot_roses(sec: pd.DataFrame, models: list[str], centres: np.ndarray, path, 
     fig.tight_layout()
     fig.savefig(path, dpi=130, bbox_inches="tight")
     plt.close(fig)
+
+
+# ---------------------------------------------------------------- step 11: accuracy summary
+def hit_rate(y_true, y_pred, rel: float, abs_kwh: float) -> float:
+    """% of steps where |pred - true| <= max(rel * true, abs_kwh)."""
+    y, q = np.asarray(y_true, float), np.asarray(y_pred, float)
+    return float(100 * np.mean(np.abs(q - y) <= np.maximum(rel * y, abs_kwh)))
+
+
+def accuracy_summary(preds: pd.DataFrame, models: list[str], produce_kwh: float = 5.0) -> pd.DataFrame:
+    """Plain-language accuracy per model on the test steps."""
+    y = preds["y_true"].to_numpy()
+    on = y >= produce_kwh
+    wk = preds.groupby("sub_block")[["y_true", *models]].sum()
+    rows = []
+    for m in models:
+        q = preds[m].to_numpy()
+        e = q - y
+        rows.append({
+            "model": m,
+            "within_10pct_or_5kwh": hit_rate(y, q, 0.10, 5),
+            "within_25pct_or_10kwh": hit_rate(y, q, 0.25, 10),
+            "within_50pct_or_20kwh": hit_rate(y, q, 0.50, 20),
+            "produce_or_not_correct": float(100 * np.mean((q >= produce_kwh) == on)),
+            "producing_steps_within_25pct": float(100 * np.mean(np.abs(e[on]) <= 0.25 * y[on])),
+            "r2": float(1 - np.sum(e ** 2) / np.sum((y - y.mean()) ** 2)),
+            "total_energy_accuracy": float(100 - abs(100 * (q.sum() / y.sum() - 1))),
+            "weeks_total_within_20pct": int((np.abs(wk[m] / wk["y_true"] - 1) <= 0.2).sum()),
+        })
+    t = pd.DataFrame(rows).set_index("model")
+    t.attrs.update(n_steps=int(len(y)), n_producing=int(on.sum()), n_weeks=int(len(wk)))
+    return t
+
+
+def rose_bootstrap(week: pd.Series, sector: pd.Series, value: pd.Series, n_sectors: int,
+                   n_boot: int = 2000, seed: int = 42) -> pd.DataFrame:
+    """Share of `value` per sector with a 90% interval from resampling whole
+    weeks with replacement. Also how often each sector comes out on top.
+    Weeks are treated as independent, so the interval is a lower bound on
+    the true uncertainty (seasons are correlated, and only ~15 months exist)."""
+    M = (pd.DataFrame({"w": week, "s": sector, "v": value}).dropna(subset=["s"])
+         .pivot_table(index="w", columns="s", values="v", aggfunc="sum", fill_value=0)
+         .reindex(columns=range(n_sectors), fill_value=0))
+    rng = np.random.default_rng(seed)
+    X = M.to_numpy()
+    sh = np.empty((n_boot, n_sectors))
+    for b in range(n_boot):
+        tot = X[rng.integers(0, len(X), len(X))].sum(axis=0)
+        sh[b] = 100 * tot / tot.sum()
+    base = 100 * X.sum(axis=0) / X.sum()
+    top = np.bincount(sh.argmax(axis=1), minlength=n_sectors)
+    return pd.DataFrame({"share_pct": base, "p05": np.percentile(sh, 5, axis=0),
+                         "p95": np.percentile(sh, 95, axis=0), "top_pct": 100 * top / n_boot})
