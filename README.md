@@ -30,6 +30,7 @@ python run_wind.py --step 7   # sensitivity, ~1.5 min
 python run_wind.py --step 8   # LSTM, ~15 min; re-runs step 6
 python run_wind.py --step 9   # export for the wind + solar step
 python run_wind.py --step 11  # accuracy summary (results/wind_accuracy.json)
+python run_wind.py --step 12  # MLP and von Mises (run after 5 and 8, then repeat 11 and 10)
 python run_wind.py --step 10  # refresh the data and accuracy inside web/index.html
 ```
 
@@ -55,6 +56,7 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 | 9 Export for placement | done |
 | 10 Web calculator | done |
 | 11 Accuracy summary | done |
+| 12 MLP and von Mises | done |
 
 ## Assumptions and findings so far
 
@@ -232,7 +234,7 @@ Run with `python run_solar.py --step N` (1-5), after `run_wind.py` steps 1-4. It
 
 ## Combined wind + solar model
 
-Run with `python run_combined.py --step N` (1-4), after `run_wind.py` steps 1-4 and `run_solar.py` steps 1-2. Both sources are per 1 kW installed and on the same yearly basis. Turbine: the assumed 10 kW at 20 m, closer in scale to a campus than the 1.5 MW one. Panel: south, 15° tilt.
+Run with `python run_combined.py --step N` (1-6), after `run_wind.py` steps 1-4 and `run_solar.py` steps 1-2. Both sources are per 1 kW installed and on the same yearly basis. Turbine: the assumed 10 kW at 20 m, closer in scale to a campus than the 1.5 MW one. Panel: south, 15° tilt.
 
 - **Step 1, timing (done).**
   - *Yearly energy.* 1 kW of solar gives about 1,420 kWh and 1 kW of wind about 235 kWh.
@@ -259,6 +261,38 @@ Run with `python run_combined.py --step N` (1-4), after `run_wind.py` steps 1-4 
   - *Solar tab.* Panel size, direction, tilt and losses give yearly energy, the sun rose and the forecast accuracy.
   - *Wind + solar tab.* Panels, turbine, battery and daily demand give the share of demand covered, read from a pre-calculated table. Over 63 test systems it was typically within 0.1 points of the full calculation, and 1.1 points off at worst.
   - The page holds only summaries (monthly totals, average days and table results), not the half-hourly readings.
+
+- **Step 5, both roses together (done).**
+  - *Weighted sum.* Wind and direct sunlight arriving from each direction, at three weights. East scores highest at equal weights (39 of 100), so keep the east side clear.
+  - *Budget planner (MILP).* Picks whole numbers of 0.5 kW panels, 1 kW turbine units and 5 kWh batteries. Trying every combination on the whole record shows its picks are within 2.7 points of the best possible.
+
+    | Budget (middle prices) | Panels | Turbine | Battery | Lab demand covered |
+    |---|---|---|---|---|
+    | Rs 2 lakh | 3.5 kW | none | none | 41% |
+    | Rs 4 lakh | 5 kW | none | 5 kWh | 60% |
+    | Rs 6 lakh | 6 kW | none | 10 kWh | 74% |
+    | Rs 8 lakh | 7.5 kW | none | 15 kWh | 87% |
+    | Rs 10 lakh | 11 kW | none | 15 kWh | 97% |
+
+  - With the base wind settings it never buys a turbine, at any of the three price sets. With the most generous wind assumptions (3 m sensor, shear 0.25) it buys 1-3 kW in some cases.
+  - **The prices are assumptions** taken from public ranges (listed in `run_combined.py`), not quotes. Replace them before using these figures for a purchase.
+- **Step 6, ranked positions (done).** 40 panel positions and 24 second-turbine positions around the station, ranked by shadow, wake and spacing rules. Best: panels 10 m south of the turbine. A second turbine does best to the north or south, 64 m away (40 m is nearly as good). This ranks positions around one site; with one station it cannot rank different sites.
+
+### Methodology checklist
+
+| Planned | Status |
+|---|---|
+| Range, relational and trend checks | Done. Trend checks flag rows only; long steady east winds were checked and the vane was not stuck |
+| Wind: Weibull, SVR, random forest, XGBoost, MLP, LSTM | Done. MLP and random forest are a statistical tie (test RMSE 22.4 and 22.6 kWh) |
+| Wind direction: von Mises | Done. 82% of energy in one narrow peak near 97 deg |
+| Solar: clear-sky, Erbs, isotropic, Perez, pvlib | Done. Our formulas match pvlib within about 0.1% on yearly energy; Perez gives 0.5% more and the same best panel |
+| Solar: SVR, random forest, XGBoost, MLP, LSTM | Done. MLP and random forest are a statistical tie |
+| Combine: weighted sum, MILP | Done, with assumed prices |
+| Rank candidate sites | Positions around one station only |
+| Holdout year | Not possible with about 15 months of data; 10 held-out weeks used instead |
+| Sensitivity checks | Done |
+
+The MLPs were added after the test weeks had already been used for the other models.
 
 ### Overall recommendation
 

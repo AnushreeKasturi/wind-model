@@ -39,6 +39,17 @@
       "weeks_total_within_20pct": 2
     },
     {
+      "model": "MLP",
+      "within_10pct_or_5kwh": 71.6,
+      "within_25pct_or_10kwh": 84.5,
+      "within_50pct_or_20kwh": 93.84,
+      "produce_or_not_correct": 90.14,
+      "producing_steps_within_25pct": 35.17,
+      "r2": 0.81,
+      "total_energy_accuracy": 98.97,
+      "weeks_total_within_20pct": 7
+    },
+    {
       "model": "SVR",
       "within_10pct_or_5kwh": 72.97,
       "within_25pct_or_10kwh": 84.01,

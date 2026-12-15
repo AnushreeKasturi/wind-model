@@ -475,13 +475,215 @@ def step4() -> None:
     show("Web page data refreshed", f"summaries only; page is {len(html) / 1024:.0f} KB")
 
 
+# Step 5 prices, rupees per kW (per kWh for the battery): ASSUMED, from public ranges, before any subsidy.
+# Solar 40-70 thousand and 1 kW wind 80-100 thousand: CSTEP, "The forgotten case of small wind turbines";
+# wind hybrids 2-3 lakh: pv-tech, quoting the ministry; lithium battery 20-35 thousand: 2026 Indian retail listings.
+PRICES = {"middle": {"solar": 55_000, "wind": 100_000, "battery": 25_000},
+          "kind to wind": {"solar": 70_000, "wind": 80_000, "battery": 35_000},
+          "hard on wind": {"solar": 40_000, "wind": 250_000, "battery": 20_000}}
+UNITS = {"solar": 0.5, "wind": 1.0, "battery": 5.0}  # one panel, 1 kW of turbine, one battery pack
+BUDGETS = [200_000, 400_000, 600_000, 800_000, 1_000_000]
+WIND_CASES = {"base wind": (10, 1 / 7), "strongest wind case": (3, 0.25)}
+
+
+def step5() -> None:
+    """Join the two roses: weighted sum by direction, and the best system for a budget (MILP)."""
+    import itertools
+    import json
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from src import planner as P
+
+    report = []
+    wr = pd.DataFrame(json.loads((RESULTS / "wind_accuracy.json").read_text(encoding="utf-8"))["rose"])
+    sr = pd.DataFrame(json.loads((RESULTS / "solar/sun_rose_export.json").read_text(encoding="utf-8"))["sectors"])
+    if list(wr["direction"]) != list(sr["direction"]):
+        raise ValueError("the two roses use different sectors")
+    rose = pd.DataFrame({"wind": wr["energy_pct"].to_numpy(), "sun": sr["direct_sunlight_share_pct"].to_numpy()}, index=wr["direction"])
+    for a in (0.25, 0.5, 0.75):
+        rose[f"score, wind weight {a:g}"] = a * rose["wind"] + (1 - a) * rose["sun"]
+    report.append(show("Weighted sum of the two roses: % of energy ARRIVING from each direction (how much an obstacle there would cost)", rose.round(1)))
+    report.append("Wind = turbine energy by the direction it blows from. Sun = direct sunlight by the direction it shines from.\n"
+                  "The weight is a choice, not a result, so three are shown.\n")
+
+    df, feat, _ = load()
+    block = feat["block_id"].to_numpy()
+    w = df["w"].to_numpy()
+    prof, _ = lab_timetable()
+    slot = df["hour"].to_numpy() * 2 + (df.index - pd.Timedelta(minutes=15)).minute // 30
+    ld = prof.to_numpy()[slot] * CONFIG["step_hours"]
+    total = float((ld * w).sum())
+    report.append(show("Planner setup", f"Demand: lab timetable, {total:,.0f} kWh a year.\nUnits: {UNITS}\nPrices (assumed, Rs per kW or kWh): {PRICES}\n"
+                       "The planner sees one typical week per recorded month; every answer is then re-scored on the whole record."))
+    weeks = P.typical_weeks(df, block)
+    mw = df.groupby("month")["w"].sum()
+    W = np.array([np.full(336, mw[df["month"].iloc[k[0]]] / 336) for k in weeks])
+
+    # every combination on the whole record, to check the planner's answers
+    ns, nt_, nb = np.arange(0, 51), np.arange(0, 13), np.arange(0, 21)
+    rows, curves = [], {}
+    for case, (sm, al) in WIND_CASES.items():
+        wind = wind_per_kw(feat, sm, al).to_numpy()
+        gen = df["solar"].to_numpy()[:, None] * np.repeat(ns, len(nt_)) * UNITS["solar"] + wind[:, None] * np.tile(nt_, len(ns)) * UNITS["wind"]
+        cov = np.stack([100 * (run_battery(gen, ld, block, b * UNITS["battery"]) * w[:, None]).sum(0) / total for b in nb], axis=-1)
+        cov = cov.reshape(len(ns), len(nt_), len(nb))
+        curves[case] = cov
+        print("  table ready:", case, flush=True)
+        for (pn, pr), bud in itertools.product(PRICES.items(), BUDGETS):
+            if case != "base wind" and pn == "hard on wind":
+                continue
+            r = P.plan(df["solar"].to_numpy()[np.array(weeks)], wind[np.array(weeks)], ld[np.array(weeks)], W, UNITS, pr, bud)
+            cost = (ns[:, None, None] * UNITS["solar"] * pr["solar"] + nt_[None, :, None] * UNITS["wind"] * pr["wind"]
+                    + nb[None, None, :] * UNITS["battery"] * pr["battery"])
+            ok = np.where(cost <= bud, cov, -1)
+            q = np.unravel_index(ok.argmax(), ok.shape)
+            i, j, k = r["n"]
+            real = cov[i, j, k] if i < len(ns) and j < len(nt_) and k < len(nb) else np.nan
+            rows.append({"wind": case, "prices": pn, "budget_lakh": bud / 1e5, "panels_kw": i * UNITS["solar"], "turbine_kw": j * UNITS["wind"],
+                         "battery_kwh": k * UNITS["battery"], "cost_lakh": r["cost"] / 1e5, "planner_%": r["covered"], "full_record_%": real,
+                         "best_possible_%": ok.max(), "best_possible": f"{ns[q[0]] * UNITS['solar']:g} / {nt_[q[1]] * UNITS['wind']:g} / {nb[q[2]] * UNITS['battery']:g}",
+                         "solved": r["finished"]})
+            print("  ", {a: b for a, b in rows[-1].items() if a in ("wind", "prices", "budget_lakh", "panels_kw", "turbine_kw", "battery_kwh", "full_record_%", "best_possible_%", "solved")}, flush=True)
+    res = pd.DataFrame(rows)
+    report.append(show("Best system for each budget (best_possible = panels / turbine / battery from trying every combination on the whole record)",
+                       res.round(1).to_string(index=False)))
+    report.append(f"Planner within {(res['best_possible_%'] - res['full_record_%']).max():.1f} points of the best possible in every case.\n")
+
+    be = []
+    for case, cov in curves.items():
+        for bud in BUDGETS:
+            pr = PRICES["middle"]
+            top = 0
+            for x in range(5_000, 250_001, 5_000):
+                cost = (ns[:, None, None] * UNITS["solar"] * pr["solar"] + nt_[None, :, None] * x + nb[None, None, :] * UNITS["battery"] * pr["battery"])
+                ok = np.where(cost <= bud, cov, -1)
+                if ok[:, 1:].max() > ok[:, 0].max() + 0.05:
+                    top = x
+            be.append({"wind": case, "budget_lakh": bud / 1e5, "turbine_worth_it_up_to_Rs_per_kW": top})
+    report.append(show("How cheap would a turbine have to be? (middle solar and battery prices, whole record)",
+                       pd.DataFrame(be).pivot(index="budget_lakh", columns="wind", values="turbine_worth_it_up_to_Rs_per_kW")))
+
+    (RESULTS / "combined/budget_plan.json").write_text(json.dumps({"units": UNITS, "prices_assumed": PRICES, "plans": res.round(2).to_dict(orient="records")},
+                                                                  indent=1, default=float), encoding="utf-8")
+    fig = plt.figure(figsize=(12, 4.8))
+    ax = fig.add_subplot(1, 2, 1, projection="polar")
+    th = np.arange(16) * np.pi / 8
+    ax.bar(th, rose["sun"] / 2, width=0.36, color="#F58518", label="sun (half weight)")
+    ax.bar(th, rose["wind"] / 2, width=0.36, bottom=rose["sun"] / 2, color="#4C78A8", label="wind (half weight)")
+    ax.set_theta_zero_location("N"); ax.set_theta_direction(-1)
+    ax.set_xticks(th[::2], rose.index[::2]); ax.set_title("Where the energy arrives from (%)", pad=16)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.25), ncols=2, frameon=False)
+    ax = fig.add_subplot(1, 2, 2)
+    for pn, c in zip(PRICES, ["#4C78A8", "#72B7B2", "#F58518"]):
+        g = res[(res["wind"] == "base wind") & (res["prices"] == pn)]
+        ax.plot(g["budget_lakh"], g["full_record_%"], "o-", color=c, label=f"{pn} prices")
+    ax.set(xlabel="budget (lakh rupees)", ylabel="lab demand covered (%)", title="Best system for each budget", ylim=(0, 100))
+    ax.legend(frameon=False, loc="lower right")
+    fig.savefig(RESULTS / "combined/figures/step5_combine.png", dpi=130, bbox_inches="tight")
+    (RESULTS / "combined/step5_combine_report.txt").write_text("".join(report), encoding="utf-8")
+
+
+def step6() -> None:
+    """Rank candidate positions around the station with spacing and shading rules."""
+    import json
+
+    report = []
+    df, feat, d = load()
+    t = pd.read_parquet(ROOT / "features/solar_target.parquet").reindex(df.index)
+    w = df["w"].to_numpy()
+    az, tilt = BEST_PANEL
+    xs = ys = np.arange(-110, 111, 2.0)
+    total = S.panel_irradiance(t["ghi"], t[["dhi", "bhi"]], d, tilt, az, PANEL["albedo"])
+    _, hi = L.shadow_map(d, t["bhi"], total, w, CONFIG["site"], PANEL, tilt, az, LAYOUT, xs, ys)
+    ew, ns = LAYOUT["field_east_west_m"], LAYOUT["field_north_south_m"]
+    D = LAYOUT["rotor_diameter_m"]
+    kw_s, kw_w = RANK["panels_kw"], RANK["turbine_kw"]
+    sun_year = kw_s * float((df["solar"] * w).sum())
+    sec = feat["sector"].to_numpy(dtype=float)
+    has = feat["sector"].notna().to_numpy()
+    pc = copy.deepcopy(TURBINES[TURBINE]["power_curve"])
+    curve = F.generic_power_curve(pc["rated_kw"], pc["v_cut_in"], pc["v_rated"], pc["v_cut_out"])
+    names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+    loss_at = lambda x, y: L.array_loss(hi, xs, ys, x, y, ew, ns)
+    report.append(show("Rules (assumed)", "\n".join(f"{k}: {v}" for k, v in RANK.items())))
+    report.append("Every position sees the same wind and sun (one station), so this ranks positions around this site, not different sites.\n")
+
+    cases = [(s_m, a, flip) for s_m in SENSITIVITY["sensor_height_m"] for a in SENSITIVITY["shear_alpha"] for flip in (0, 180)]
+    speed, energy, side = {}, {}, {}
+    for s_m, a, flip in cases:
+        v = (feat["wind_speed"] * F.shear_factor(s_m, LAYOUT["hub_height_m"], a) * F.density_factor(feat["rho"])).to_numpy()
+        e = wind_per_kw(feat, s_m, a).to_numpy() * w
+        speed[(s_m, a, flip)], energy[(s_m, a, flip)] = v, kw_w * e.sum()
+        frm = (sec * 22.5 + flip) % 360
+        side[(s_m, a, flip)] = [100 * e[has & (np.abs((frm - b + 180) % 360 - 180) <= 22.5)].sum() / e[has].sum() for b in range(0, 360, 45)]
+    share = np.max([side[c] for c in cases], axis=0)
+
+    rows = []
+    for i, b in enumerate(range(0, 360, 45)):
+        for gap in RANK["panel_gaps_m"]:
+            u, v_ = np.sin(np.radians(b)), np.cos(np.radians(b))
+            reach = gap + min(ew / 2 / max(abs(u), 1e-9), ns / 2 / max(abs(v_), 1e-9))
+            q = loss_at(u * reach, v_ * reach)
+            why = [x for x, bad in [("shadow", q > RANK["max_shadow_loss_%"]), ("blocks wind side", share[i] > RANK["max_wind_share_%"])] if bad]
+            rows.append({"panels_on_side": names[i], "gap_m": gap, "shadow_loss_%": q, "wind_from_that_side_%": share[i],
+                         "panel_kwh_year": sun_year * (1 - q / 100), "allowed": "yes" if not why else "no: " + ", ".join(why)})
+    a_ = pd.DataFrame(rows)
+    a_["_l"] = a_["shadow_loss_%"].round(1)
+    a_["_ok"] = a_["allowed"] == "yes"
+    a_ = a_.sort_values(["_ok", "_l", "gap_m", "wind_from_that_side_%"], ascending=[False, True, True, True]).drop(columns=["_l", "_ok"]).reset_index(drop=True)
+    a_.index += 1
+    report.append(show("Panel positions ranked: allowed first, then least worst-case shadow loss (to 0.1%), then shortest gap (cable)", a_.round(2).to_string()))
+
+    best = a_.iloc[0]
+    b = names.index(best["panels_on_side"]) * 45
+    u, v_ = np.sin(np.radians(b)), np.cos(np.radians(b))
+    reach = best["gap_m"] + min(ew / 2 / max(abs(u), 1e-9), ns / 2 / max(abs(v_), 1e-9))
+    px, py = u * reach, v_ * reach
+    sub, rows, full = np.linspace(-9, 9, 5), [], {}
+    for i, bb in enumerate(range(0, 360, 45)):
+        for n in RANK["turbine_spacing_D"]:
+            tx, ty = n * D * np.sin(np.radians(bb)), n * D * np.cos(np.radians(bb))
+            if abs(tx - px) < ew / 2 + RANK["panel_gaps_m"][0] and abs(ty - py) < ns / 2 + RANK["panel_gaps_m"][0]:
+                continue  # would stand in the panel field
+            q = loss_at(px - tx, py - ty)
+            tot, wk = [], []
+            for c in cases:
+                wl = np.mean([L.wake_loss(speed[c][has], sec[has] * 22.5 + c[2] + o, w[has], curve, bb, n, D) for o in sub])
+                wk.append(wl)
+                tot.append(2 * energy[c] * (1 - wl / 100) + sun_year * (1 - q / 100))
+            full[(names[i], n)] = tot
+            rows.append({"second_turbine": names[i], "spacing_D": n, "metres": n * D, "wake_loss_%_base": wk[0], "wake_loss_%_worst": max(wk),
+                         "extra_shadow_loss_%": q, "total_kwh_year_base": tot[0],
+                         "allowed": "yes" if n >= RANK["min_spacing_D"] and q <= RANK["max_shadow_loss_%"] else "no"})
+    f = pd.DataFrame(full)
+    ok = [(r["second_turbine"], r["spacing_D"]) for r in rows if r["allowed"] == "yes"]
+    rk = f[ok].rank(axis=1, ascending=False)
+    b_ = pd.DataFrame(rows).set_index(["second_turbine", "spacing_D"])
+    b_["mean_rank_8_cases"], b_["worst_rank"] = rk.mean(), rk.max()
+    b_ = b_.sort_values(["mean_rank_8_cases", "metres"]).reset_index()
+    b_.index += 1
+    report.append(show(f"Second turbine positions ranked, panels {best['panels_on_side']} of the first at {best['gap_m']:g} m (8 cases: sensor height, shear, vane as logged or reversed)",
+                       b_.round(2).to_string()))
+    rep = {"rules_assumed": RANK, "panels": a_.round(2).reset_index(names="rank").to_dict(orient="records"),
+           "second_turbine": b_.round(2).reset_index(names="rank").to_dict(orient="records"),
+           "note": "positions around one station, not different sites"}
+    (RESULTS / "combined/position_ranking.json").write_text(json.dumps(rep, indent=1, default=str), encoding="utf-8")
+    (RESULTS / "combined/step6_ranking_report.txt").write_text("".join(report), encoding="utf-8")
+
+
+# Step 6 rules: ASSUMED. Spacing follows common practice; nothing here comes from a site plan.
+RANK = {"panels_kw": 7.0, "turbine_kw": 4.7, "panel_gaps_m": [5, 10, 15, 20, 30], "max_shadow_loss_%": 1.0, "max_wind_share_%": 15.0,
+        "turbine_spacing_D": [3, 5, 8], "min_spacing_D": 5}
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 200)
-    {1: step1, 2: step2, 3: step3, 4: step4}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6}[args.step]()
 
 
 if __name__ == "__main__":
