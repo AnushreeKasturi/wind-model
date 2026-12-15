@@ -210,12 +210,15 @@ def split_diffuse(ghi: pd.Series, d: pd.DataFrame) -> pd.DataFrame:
 
 
 def panel_irradiance(ghi: pd.Series, parts: pd.DataFrame, d: pd.DataFrame,
-                     tilt: float, azimuth: float, albedo: float) -> pd.Series:
-    """Sunlight on a tilted panel, W/m^2 (Hay-Davies sky, isotropic ground)."""
+                     tilt: float, azimuth: float, albedo: float, sky_model: str = "hay-davies") -> pd.Series:
+    """Sunlight on a tilted panel, W/m^2 (isotropic ground). sky_model "isotropic"
+    spreads all diffuse light evenly; the default puts part of it near the sun."""
     b, el = np.radians(tilt), np.radians(d["sun_elevation"])
     cos_i = np.sin(el) * np.cos(b) + np.cos(el) * np.sin(b) * np.cos(np.radians(d["sun_azimuth"] - azimuth))
     rb = (cos_i.clip(lower=0) / np.sin(el).clip(lower=np.sin(np.radians(5)))).where(d["sun_elevation"] > 0, 0)
     ai = (parts["bhi"] / d["ghi_ext"]).where(d["ghi_ext"] > 0, 0).clip(0, 1)
+    if sky_model == "isotropic":
+        ai = 0 * ai
     sky = parts["dhi"] * (ai * rb + (1 - ai) * (1 + np.cos(b)) / 2)
     return parts["bhi"] * rb + sky + ghi * albedo * (1 - np.cos(b)) / 2
 
@@ -244,13 +247,13 @@ def month_weights(idx: pd.DatetimeIndex) -> np.ndarray:
 
 
 def orientation_energy(ghi: pd.Series, d: pd.DataFrame, wind_ms: pd.Series, panel: dict, step_hours: float,
-                       azimuths: np.ndarray, tilts: np.ndarray) -> np.ndarray:
+                       azimuths: np.ndarray, tilts: np.ndarray, sky_model: str = "hay-davies") -> np.ndarray:
     """Energy per half-hour (rows) for each direction and tilt: [row, azimuth, tilt]."""
     parts = split_diffuse(ghi, d)
     out = np.empty((len(d), len(azimuths), len(tilts)), dtype="float32")
     for i, a in enumerate(azimuths):
         for j, t in enumerate(tilts):
-            poa = panel_irradiance(ghi, parts, d, t, a, panel["albedo"])
+            poa = panel_irradiance(ghi, parts, d, t, a, panel["albedo"], sky_model)
             out[:, i, j] = panel_energy(poa, d["temp_c"], wind_ms, panel, step_hours)["energy_kwh"]
     return out
 

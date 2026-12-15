@@ -190,9 +190,9 @@ All figures below are on the 10 held-out test weeks (3,296 half-hours, 981 of th
 - **Placeholder assumptions.** Every energy figure depends on the assumed sensor height, hub height, shear and power curve, and on the unverified vane alignment.
 - **Forecasts, not climatology.** The models forecast 30 min ahead from past wind. They do not give a long-term energy rose by themselves.
 
-## Solar model (in progress)
+## Solar model
 
-Run with `python run_solar.py --step N` (1-4 so far), after `run_wind.py` steps 1-4. It shares the source file, the corrected clock and the test weeks with the wind model.
+Run with `python run_solar.py --step N` (1-5), after `run_wind.py` steps 1-4. It shares the source file, the corrected clock and the test weeks with the wind model.
 
 - **Step 1, load and validate (done).** `Solar Rad.` is the measured sunlight. It has no impossible values: no light in full darkness and nothing more than 20% above clear sky. The mean as measured is 4.69 kWh/m² per day over 328 full days, 67% of clear sky.
 - **A fixed object shades the sensor around midday.** On clear days the reading falls to 10–50% of normal when the sun is roughly south to south-southwest (about 185–215°) and below about 76° elevation. That is mostly 12:30–14:00, from November to mid-March; in April and May the sun passes above it. The readings are therefore too low in those months (see the report for the estimated loss).
@@ -225,10 +225,12 @@ Run with `python run_solar.py --step N` (1-4 so far), after `run_wind.py` steps 
   - *Gain.* The random forest's RMSE is 9% lower than the "same cloudiness" baseline (90% range over the test weeks: 6-12%). R² looks high for every model because the sun's daily path is predictable, so the gain over this baseline is the fairer measure.
   - *Inputs.* Only readings from before the forecast half-hour, plus the sun's position. The step-2 shadow estimates also use later readings, so the forecast inputs use a past-only version instead.
   - *What it is checked against.* The energy calculated from measured sunlight for the assumed panel, not real panel output.
-- Reports: `results/solar/step1_validation_report.txt`, `step2_energy_report.txt`, `step3_sun_rose_report.txt`, `step4_forecast_report.txt` (same folder).
+- **Step 5, export (done).** `results/solar/sun_rose_export.json` has the same 16 sectors and layout as `results/wind_rose_export.json`.
+  - *What-if check.* South at 10-15° stays the best fixed panel in all 12 scenarios (shadow correction on or off, two sky models, 10-20% other losses). Its yearly energy ranges from 1,251 to 1,489 kWh per kW.
+  - *Before adding wind and solar.* The two exports scale to a year differently (the wind export stretches the recorded hours to 8,760; the solar one weights months by length), so both must be put on one basis first.
+- Reports: `results/solar/step1_validation_report.txt`, `step2_energy_report.txt`, `step3_sun_rose_report.txt`, `step4_forecast_report.txt`, `step5_export_report.txt` (same folder).
 
 ## Next steps
 
-1. Build the solar model.
-2. Combine wind and solar to choose turbine and panel placement, using `results/wind_rose_export.json` for the wind side. Check whether monsoon wind offsets lower monsoon solar output.
-3. Check the wind vane alignment at the station, and replace the assumed sensor height and turbine if real values become available.
+1. Combine wind and solar to choose turbine and panel placement, using `results/wind_rose_export.json` and `results/solar/sun_rose_export.json`. Check whether monsoon wind offsets lower monsoon solar output.
+2. Check the wind vane alignment at the station, and replace the assumed sensor height and turbine if real values become available.

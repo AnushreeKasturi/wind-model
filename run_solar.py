@@ -369,13 +369,120 @@ def step4() -> None:
     (RESULTS / "solar/step4_forecast_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+# Step 5: what-if scenarios, the counterpart of SENSITIVITY in run_wind.py.
+SCENARIOS = {"sunlight": ["corrected", "as measured"], "sky_model": ["hay-davies", "isotropic"],
+             "other_losses": [0.10, 0.14, 0.20]}
+
+
+def step5() -> None:
+    """Per-direction solar table in the layout of results/wind_rose_export.json."""
+    import json
+
+    report = []
+    d = pd.read_parquet(DATA / "clean/solar_clean.parquet")
+    t = pd.read_parquet(ROOT / "features/solar_target.parquet")
+    wind = pd.read_parquet(ROOT / "features/wind_features.parquet")["wind_speed"]
+    wind = wind.fillna(wind.median())
+    w = S.month_weights(d.index)
+    light = {"corrected": t["ghi"], "as measured": d["ghi"]}
+    base = None
+    rows, per_dir = [], []
+    for sun in SCENARIOS["sunlight"]:
+        for sky in SCENARIOS["sky_model"]:
+            e = S.orientation_energy(light[sun], d, wind, PANEL, CONFIG["step_hours"], AZIMUTHS, TILTS, sky)
+            if base is None:
+                base = e
+            y0 = np.einsum("i,ijk->jk", w, e)
+            for loss in SCENARIOS["other_losses"]:
+                y = y0 * (1 - loss) / (1 - PANEL["other_losses"])
+                a, b = np.unravel_index(y.argmax(), y.shape)
+                rows.append({"sunlight": sun, "sky_model": sky, "other_losses_%": 100 * loss, "best_direction": SECTORS[a],
+                             "best_tilt": TILTS[b], "best_kwh": y[a, b], "flat_kwh": y[8, 0], "south_15deg_kwh": y[8, 3]})
+                per_dir.append(y)
+    sc = pd.DataFrame(rows)
+    report.append(show("What-if scenarios (kWh per year per kW)", sc.round(0).to_string(index=False)))
+
+    year = np.einsum("i,ijk->jk", w, base)
+    top, allsc = year.max(), np.stack(per_dir)
+    i_best, j_best = np.unravel_index(year.argmax(), year.shape)
+    j15, j30 = list(TILTS).index(15), list(TILTS).index(30)
+    beam = (t["bhi"] / np.sin(np.radians(d["sun_elevation"])).clip(lower=np.sin(np.radians(5)))).where(d["sun_elevation"] > 5, 0)
+    sec = ((d["sun_azimuth"] + 11.25) % 360 // 22.5).astype(int).to_numpy()
+    arr = pd.Series(beam.to_numpy() * w).groupby(sec).sum().reindex(range(16), fill_value=0)
+    out = pd.DataFrame({
+        "direction": SECTORS, "centre_deg": AZIMUTHS,
+        "sun_time_pct": 100 * pd.Series(np.where(d["sun_elevation"] > 0, w, 0)).groupby(sec).sum().reindex(range(16), fill_value=0)
+                        / np.where(d["sun_elevation"] > 0, w, 0).sum(),
+        "direct_sunlight_share_pct": 100 * arr / arr.sum(),
+        "best_tilt_deg": TILTS[year.argmax(axis=1)],
+        "panel_energy_kwh_per_year_best_tilt": year.max(axis=1),
+        "panel_energy_kwh_per_year_15deg": year[:, j15], "panel_energy_kwh_per_year_30deg": year[:, j30],
+        "panel_energy_kwh_per_year_vertical": year[:, -1],
+        "energy_15deg_vs_best_pct": 100 * year[:, j15] / top,
+        "panel_energy_kwh_per_year_15deg_min": allsc[:, :, j15].min(axis=0),
+        "panel_energy_kwh_per_year_15deg_max": allsc[:, :, j15].max(axis=0),
+    }).rename_axis("sector").round(4)
+    report.append(show("Sun rose export", out.round(1)))
+
+    mid = d.index - pd.Timedelta(minutes=15)
+    prof = pd.Series(base[:, i_best, j_best] * 2, index=d.index).groupby([mid.month, mid.hour]).mean().unstack().round(4)
+    sizes = pd.Series(base[:, i_best, j_best], index=d.index).groupby(mid.month).mean() * 48
+    acc = pd.read_json(RESULTS / "solar/solar_accuracy.json").set_index("model")
+    meta = {
+        "site": {"lat": CONFIG["site"]["lat"], "lon": CONFIG["site"]["lon"]},
+        "period": f"{d.index.min()} to {d.index.max()} (interval-end stamps, 5 blocks, 74.8% of 30-min slots)",
+        "n_sectors": 16, "sector_width_deg": 22.5, "sector_0_centred_on": "north",
+        "direction_convention": "sun_* and direct_*: direction the sunlight comes FROM; panel_*: direction the panel FACES",
+        "assumptions": {
+            "panel": PANEL["name"], "rated_kw": PANEL["rated_kw"],
+            "temp_coeff_per_c": PANEL["temp_coeff_per_c"], "other_losses": PANEL["other_losses"],
+            "ground_reflection": PANEL["albedo"],
+            "sunlight": f"measured Solar Rad.; {int(t['estimated'].sum())} shaded half-hours estimated",
+            "direct_diffuse_split": "Erbs formula (not measured); Hay-Davies sky",
+            "year": "calendar months weighted by length; August (not recorded) = mean of July and September",
+        },
+        "best_fixed_panel": {"direction": SECTORS[i_best], "tilt_deg": int(TILTS[j_best]), "kwh_per_year_per_kw": round(float(top), 1),
+                             "flat_kwh_per_year_per_kw": round(float(year[8, 0]), 1),
+                             "range_over_scenarios": [round(float(sc["best_kwh"].min()), 1), round(float(sc["best_kwh"].max()), 1)]},
+        "columns": {
+            "sun_time_pct": "share of daylight with the sun in this sector",
+            "direct_sunlight_share_pct": "share of the year's direct sunlight from this sector",
+            "panel_energy_kwh_per_year_*": "yearly energy of 1 kW of panels facing this way at that tilt",
+            "energy_15deg_vs_best_pct": "15 deg tilt as % of the best fixed panel",
+            "*_min/max": f"range over the {len(sc)} step-5 scenarios",
+        },
+        "caveats": [
+            "single site, single sensor, short record (Aug 2024 missing)",
+            "assumed panel; no measured panel output to check against",
+            "a fixed object shades the sensor around midday Oct-Mar; those values are estimates",
+            "direct and diffuse light are split by formula, which affects steep panels most",
+            "yearly energy here weights months equally by length; the wind export scales the record to 8760 h, "
+            "so recompute both on one basis before adding them",
+        ],
+        "forecast_accuracy_daylight": acc.loc["RandomForest"].round(4).to_dict(),
+        "sectors": out.reset_index().to_dict(orient="records"),
+        "monthly_kwh_per_day_best_panel": {int(m): round(float(v), 3) for m, v in sizes.items()},
+        "mean_kw_by_month_and_hour_best_panel": {int(m): [float(v) for v in r] for m, r in zip(prof.index, prof.to_numpy())},
+    }
+    (RESULTS / "solar/sun_rose_export.json").write_text(json.dumps(meta, indent=2, default=str), encoding="utf-8")
+    report.append(show("Saved", "results/solar/sun_rose_export.json"))
+
+    w_json = json.loads((RESULTS / "wind_rose_export.json").read_text(encoding="utf-8"))
+    s_json = json.loads((RESULTS / "solar/sun_rose_export.json").read_text(encoding="utf-8"))
+    key = lambda j: [(r["sector"], r["direction"], r["centre_deg"]) for r in j["sectors"]]
+    if key(w_json) != key(s_json) or w_json["period"] != s_json["period"]:
+        raise ValueError("wind and solar exports do not line up")
+    report.append(show("Check", "wind and solar exports have the same 16 sectors and the same period"))
+    (RESULTS / "solar/step5_export_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 170)
-    {1: step1, 2: step2, 3: step3, 4: step4}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5}[args.step]()
 
 
 if __name__ == "__main__":

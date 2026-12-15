@@ -1,0 +1,41 @@
+
+=== What-if scenarios (kWh per year per kW) ===
+   sunlight  sky_model  other_losses_% best_direction  best_tilt  best_kwh  flat_kwh  south_15deg_kwh
+  corrected hay-davies            10.0              S         15    1489.0    1465.0           1489.0
+  corrected hay-davies            14.0              S         15    1423.0    1400.0           1423.0
+  corrected hay-davies            20.0              S         15    1323.0    1302.0           1323.0
+  corrected  isotropic            10.0              S         10    1483.0    1465.0           1482.0
+  corrected  isotropic            14.0              S         10    1417.0    1400.0           1416.0
+  corrected  isotropic            20.0              S         10    1318.0    1302.0           1317.0
+as measured hay-davies            10.0              S         10    1412.0    1396.0           1410.0
+as measured hay-davies            14.0              S         10    1349.0    1333.0           1347.0
+as measured hay-davies            20.0              S         10    1255.0    1240.0           1253.0
+as measured  isotropic            10.0              S         10    1408.0    1396.0           1404.0
+as measured  isotropic            14.0              S         10    1345.0    1333.0           1342.0
+as measured  isotropic            20.0              S         10    1251.0    1240.0           1248.0
+
+=== Sun rose export ===
+       direction  centre_deg  sun_time_pct  direct_sunlight_share_pct  best_tilt_deg  panel_energy_kwh_per_year_best_tilt  panel_energy_kwh_per_year_15deg  panel_energy_kwh_per_year_30deg  panel_energy_kwh_per_year_vertical  energy_15deg_vs_best_pct  panel_energy_kwh_per_year_15deg_min  panel_energy_kwh_per_year_15deg_max
+sector                                                                                                                                                                                                                                                                                                                             
+0              N         0.0           0.8                        1.3              0                               1399.9                           1313.6                           1168.1                               487.4                      92.3                               1172.7                               1387.1
+1            NNE        22.5           0.5                        0.4              0                               1399.9                           1319.0                           1180.7                               512.9                      92.7                               1178.4                               1392.0
+2             NE        45.0           1.6                        1.8              0                               1399.9                           1331.8                           1209.5                               582.2                      93.6                               1189.4                               1403.3
+3            ENE        67.5          12.9                        7.7              0                               1399.9                           1350.2                           1248.1                               658.6                      94.9                               1203.9                               1419.4
+4              E        90.0           8.9                        8.7              0                               1399.9                           1371.2                           1288.5                               716.8                      96.4                               1219.7                               1437.6
+5            ESE       112.5          13.0                       12.1              5                               1404.3                           1391.7                           1325.4                               744.4                      97.8                               1233.4                               1456.4
+6             SE       135.0           6.8                       10.5             10                               1412.9                           1408.7                           1355.5                               740.3                      99.0                               1242.8                               1474.2
+7            SSE       157.5           4.3                        7.4             10                               1420.3                           1419.7                           1375.7                               721.1                      99.8                               1248.1                               1485.7
+8              S       180.0           3.7                        5.9             15                               1422.7                           1422.7                           1381.3                               716.1                     100.0                               1248.3                               1488.9
+9            SSW       202.5           3.8                        5.8             10                               1418.6                           1417.2                           1370.9                               717.6                      99.6                               1243.3                               1483.1
+10            SW       225.0           6.6                        9.7             10                               1409.9                           1404.3                           1347.0                               731.1                      98.7                               1234.0                               1469.6
+11           WSW       247.5          13.6                       12.0              5                               1402.3                           1385.9                           1313.6                               730.6                      97.4                               1221.8                               1450.3
+12             W       270.0           8.4                        7.7              0                               1399.9                           1364.8                           1274.7                               702.4                      95.9                               1205.8                               1431.1
+13           WNW       292.5          13.0                        6.8              0                               1399.9                           1344.3                           1234.5                               645.8                      94.5                               1190.9                               1413.3
+14            NW       315.0           1.2                        1.4              0                               1399.9                           1327.3                           1198.6                               570.7                      93.3                               1179.4                               1398.6
+15           NNW       337.5           0.8                        0.9              0                               1399.9                           1316.5                           1174.7                               505.0                      92.5                               1173.0                               1389.4
+
+=== Saved ===
+results/solar/sun_rose_export.json
+
+=== Check ===
+wind and solar exports have the same 16 sectors and the same period
