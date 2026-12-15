@@ -1,0 +1,49 @@
+
+=== Our formulas against pvlib 0.16.1 (sun above 5 deg) ===
+                                             average difference
+sun height, deg                                           0.082
+sun direction, deg (weighted by cos height)               0.097
+clear-sky light, % of total                              -0.262
+scattered light (Erbs), % of total                        1.307
+
+=== Yearly energy per kW (kWh), by method ===
+method        ours, Hay-Davies (used) ours, isotropic pvlib, haydavies pvlib, isotropic pvlib, perez
+best                         S 15 deg        S 10 deg         S 15 deg         S 10 deg     S 15 deg
+best_kwh                       1422.7          1417.1           1422.0           1416.6       1430.3
+flat                           1399.9          1399.9           1399.9           1399.9       1399.4
+S 15                           1422.7          1415.8           1422.0           1415.2       1430.3
+S 30                           1381.3          1372.7           1380.3           1371.7       1393.2
+E 15                           1371.2          1373.8           1371.7           1374.2       1375.4
+W 15                           1364.8          1367.5           1364.8           1367.5       1369.9
+N 15                           1313.6          1325.5           1314.6           1326.4       1314.3
+E vertical                      716.8           739.2            718.4            740.9        724.1
+S vertical                      716.1           741.4            716.0            741.4        715.8
+S15_vs_best_%                   100.0            99.9            100.0             99.9        100.0
+
+=== MLP settings chosen by CV ===
+{'alpha': 1.0, 'hidden_layer_sizes': (32,), 'max_iter': 60}
+
+=== Same training folds, RMSE kWh ===
+                mean  fold 1  fold 2  fold 3  fold 4  fold 5
+RandomForest  0.0350  0.0349  0.0354  0.0355  0.0353  0.0341
+XGBoost       0.0354  0.0353  0.0361  0.0360  0.0351  0.0343
+MLP seed 42   0.0352  0.0346  0.0357  0.0356  0.0354  0.0346
+MLP seed 43   0.0353  0.0349  0.0355  0.0366  0.0348  0.0346
+MLP seed 44   0.0353  0.0347  0.0357  0.0358  0.0350  0.0352
+MLP seed 45   0.0353  0.0348  0.0357  0.0355  0.0357  0.0349
+MLP seed 46   0.0352  0.0348  0.0358  0.0356  0.0349  0.0349
+
+=== Test weeks, daylight steps ===
+                        RMSE_kwh  MAE_kwh  RMSE_vs_Same_cloudiness_%      r2  within_10pct  within_25pct  total_energy_accuracy  weeks_total_within_10pct
+model                                                                                                                                                    
+Average weather           0.0614   0.0473                    74.7852  0.7276       16.5803       59.8446                92.3414                         3
+Same as last half-hour    0.0465   0.0367                    32.3021  0.8439       27.2884       62.2625                99.4091                        10
+Same cloudiness           0.0352   0.0209                     0.0000  0.9108       57.6857       78.9292                99.9063                        10
+SVR                       0.0315   0.0185                   -10.3347  0.9283       64.4214       84.1105                99.7923                        10
+RandomForest              0.0320   0.0190                    -9.1186  0.9264       62.5216       84.6287                98.9288                         9
+XGBoost                   0.0320   0.0199                    -8.9142  0.9260       59.7582       84.2832                98.7926                        10
+LSTM                      0.0346   0.0228                    -1.4656  0.9134       58.8083       82.0380                94.4675                         8
+MLP                       0.0317   0.0195                    -9.8976  0.9276       60.7081       83.5924                99.9995                        10
+
+=== Test weeks resampled 2000x: MLP RMSE against random forest (%) ===
+90% range -2.7 to 1.0; MLP better in 78% of resamples
