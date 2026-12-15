@@ -116,6 +116,19 @@ def step1() -> None:
                                "Wind Speed", "Temp Out", "Bar"]]
     report.append(show(f"Flagged rows ({len(bad)})", bad.to_string(index=False) if len(bad) else "none"))
     report.append(show("Wind Samp (samples per 30-min record)", V.wind_samp_summary(df)))
+    trend, hits = V.trend_checks(df, "ts_corrected", 1.0)
+    report.append(show("Trend checks: sudden jumps and stuck sensors (flag only, values kept)", trend.to_string(index=False)))
+    if len(hits):
+        ev = hits.assign(day=hits["time"].dt.date).groupby(["check", "day"]).agg(rows=("time", "size"), first=("time", "min"),
+                                                                                 largest=("value", lambda v: v.loc[v.abs().idxmax()]))
+        report.append(show("   Days flagged", ev))
+        # A stuck vane would freeze the gust direction too, so compare the two.
+        stuck = df["ts_corrected"].isin(hits.loc[hits["check"].str.startswith("wind direction"), "time"])
+        east = (df["Wind Dir"] == 90) & (df["Wind Speed"] > 2)
+        cmp = pd.DataFrame({name: 100 * df.loc[m, "Hi Dir label"].astype("string").value_counts(normalize=True)
+                            for name, m in [("long steady runs", stuck), ("other east wind > 2 m/s", east & ~stuck)]})
+        report.append(show("   Was the vane stuck? Gust direction (% of rows) while the mean direction is E",
+                           cmp.fillna(0).sort_values("long steady runs", ascending=False).head(6).round(1)))
 
     for ts in ["ts_datetime", "ts_date_time", "ts_corrected"]:
         report.append(show(f"Monthly coverage using {ts}", V.monthly_coverage(df, ts)))
@@ -477,8 +490,7 @@ def step6() -> None:
     n = CONFIG["n_sectors"]
     labels = F.sector_labels(n)
     models = ["Weibull baseline", "Persistence (extra)", "SVR", "RandomForest", "XGBoost"]
-    if "LSTM" in preds.columns:
-        models.append("LSTM")
+    models += [m for m in ("LSTM", "MLP") if m in preds.columns]
 
     t = E.metrics_table(preds, models, labels)
     t.to_csv(RESULTS / "wind_metrics.csv", index=False)
@@ -793,7 +805,7 @@ def step11() -> None:
 
     report = []
     preds = pd.read_parquet(ROOT / "features/wind_test_predictions.parquet")
-    models = [m for m in ["RandomForest", "XGBoost", "LSTM", "SVR", "Persistence (extra)", "Weibull baseline"]
+    models = [m for m in ["RandomForest", "XGBoost", "LSTM", "MLP", "SVR", "Persistence (extra)", "Weibull baseline"]
               if m in preds.columns]
     acc = E.accuracy_summary(preds, models)
     report.append(show(f"How often the forecast is close (test: {acc.attrs['n_steps']} half-hours in "
@@ -877,13 +889,114 @@ def step10() -> None:
     show("Web calculator data refreshed", f"{len(data['rec'])} cells, {len(blob)} bytes -> web/index.html")
 
 
+def step12() -> None:
+    """MLP on the same inputs, split and CV as step 5; von Mises wind directions."""
+    import warnings
+    import joblib
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from sklearn.exceptions import ConvergenceWarning
+    warnings.filterwarnings("ignore", category=ConvergenceWarning)
+
+    report = []
+    feat, tgt, split, X, y, _ = load_step5_frame()
+    tr, te = (split["role"] == "train").to_numpy(), (split["role"] == "test").to_numpy()
+    folds = M.blocked_cv_folds(split["sub_block"][tr], split["role"][tr], CONFIG["cv_folds"], CONFIG["buffer_steps"])
+    est, grid = M.make_mlp(SEED)
+    model, best, rmse, cv = M.tune_and_fit("MLP", est, grid, X[tr], y[tr], folds, SEED)
+    joblib.dump(model, ROOT / "models/mlp.pkl")
+    cv["RMSE"] = -cv["mean_test_score"]
+    report.append(show("MLP: blocked CV on training weeks (RMSE kWh)", cv.assign(
+        params=cv["params"].map(lambda p: {k.split("__")[-1]: v for k, v in p.items()}))[["params", "RMSE", "std_test_score"]]
+        .sort_values("RMSE").round(2).to_string(index=False)))
+    report.append(show("   Other models' CV scores", (RESULTS / "step5_cv_scores.txt").read_text(encoding="utf-8")))
+    preds = pd.read_parquet(ROOT / "features/wind_test_predictions.parquet")
+    preds["MLP"] = pd.Series(clip_energy(model.predict(X[te])), index=X.index[te]).reindex(preds.index).to_numpy()
+    preds.to_parquet(ROOT / "features/wind_test_predictions.parquet")
+    names = ["Weibull baseline", "Persistence (extra)", "SVR", "RandomForest", "XGBoost", "LSTM", "MLP"]
+    e = preds[names].sub(preds["y_true"], axis=0)
+    report.append(show("Test weeks", pd.DataFrame({"RMSE_kwh": (e ** 2).mean() ** 0.5, "MAE_kwh": e.abs().mean(),
+                                                   "r2": 1 - (e ** 2).sum() / ((preds["y_true"] - preds["y_true"].mean()) ** 2).sum(),
+                                                   "total_err_%": 100 * e.sum() / preds["y_true"].sum()}).round(3)))
+
+    # Is the MLP really better than the forest? Same folds, several seeds, and weeks resampled.
+    from sklearn.base import clone
+    def fold_rmse(m):
+        out = []
+        for a, b in folds:
+            f_ = clone(m).fit(X[tr].iloc[a], y[tr].iloc[a])
+            out.append(float(np.sqrt(np.mean((clip_energy(f_.predict(X[tr].iloc[b])) - y[tr].to_numpy()[b]) ** 2))))
+        return out
+    cvs = {"RandomForest": fold_rmse(joblib.load(ROOT / "models/randomforest.pkl")),
+           "XGBoost": fold_rmse(joblib.load(ROOT / "models/xgboost.pkl"))}
+    for s_ in range(SEED, SEED + 5):
+        cvs[f"MLP seed {s_}"] = fold_rmse(clone(model).set_params(regressor__mlpregressor__random_state=s_))
+    cvs = pd.DataFrame(cvs, index=[f"fold {i + 1}" for i in range(len(folds))]).T
+    cvs.insert(0, "mean", cvs.mean(axis=1))
+    report.append(show("Same training folds, RMSE kWh (predictions clipped the same way)", cvs.round(2)))
+    wk = (preds[["MLP", "RandomForest"]].sub(preds["y_true"], axis=0) ** 2).groupby(preds["sub_block"]).agg(["sum", "size"])
+    sq = np.stack([wk["MLP"]["sum"], wk["RandomForest"]["sum"], wk["MLP"]["size"]], axis=1).astype(float)
+    pick = np.random.default_rng(SEED).integers(0, len(sq), (2000, len(sq)))
+    t_ = sq[pick].sum(axis=1)
+    gap = np.sqrt(t_[:, 0] / t_[:, 2]) - np.sqrt(t_[:, 1] / t_[:, 2])
+    report.append(show("Test weeks resampled 2000x: MLP RMSE minus random forest RMSE (kWh)",
+                       f"90% range {np.percentile(gap, 5):.2f} to {np.percentile(gap, 95):.2f}; MLP better in {100 * (gap < 0).mean():.0f}% of resamples"))
+
+    # von Mises: number of curves chosen on held-out training weeks, then fitted to the whole record
+    n = CONFIG["n_sectors"]
+    feat = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    split = pd.read_parquet(ROOT / "features/wind_split.parquet")
+    blow = (feat["sector"].notna() & (feat["wind_speed"] > 0)).to_numpy()
+    sec = feat["sector"].fillna(-1).astype(int).to_numpy()
+    count = lambda m, w=None: np.bincount(sec[m & blow], weights=None if w is None else w[m & blow], minlength=n).astype(float)
+    fold = split["cv_fold"].to_numpy()
+    train = (split["role"] == "train").to_numpy()
+    rows = []
+    for k in range(1, 6):
+        ll = []
+        for f in range(CONFIG["cv_folds"]):
+            q = F.fit_von_mises(count(train & (fold != f)), k, SEED)
+            c = count(train & (fold == f))
+            ll.append(float(np.sum(c * np.log(F._vm_bins(q, k, n))) / c.sum()))
+        rows.append({"curves": k, "held_out_log_likelihood": np.mean(ll)})
+    ks = pd.DataFrame(rows).set_index("curves")
+    k = int(ks["held_out_log_likelihood"].idxmax())
+    report.append(show("von Mises mixture: how many curves? (held-out training weeks; higher is better)", ks.round(4)))
+    report.append(f"Evenly spread directions would score {-np.log(n):.4f}. Chosen: {k} curve(s).\n")
+    en = pd.read_parquet(ROOT / "features/wind_target.parquet")["energy_kwh"].fillna(0).to_numpy()
+    every = np.ones(len(feat), bool)
+    fits, fig = {}, plt.figure(figsize=(11, 5.2))
+    for i, (name, w) in enumerate([("time", None), ("energy", en)]):
+        c = count(every, w)
+        q = F.fit_von_mises(c, k, SEED)
+        p, share = F._vm_bins(q, k, n), c / c.sum()
+        fits[name] = F.von_mises_table(q, k)
+        report.append(show(f"Direction by {name}: fitted peaks (whole record)", fits[name].round(1)))
+        report.append(f"Largest gap between fit and data in any sector: {100 * np.abs(p - share).max():.1f} points of share\n")
+        ax = fig.add_subplot(1, 2, i + 1, projection="polar")
+        ax.bar(np.arange(n) * 2 * np.pi / n, 100 * share, width=0.36, color="#4C78A8", alpha=0.75, label="measured")
+        th = np.linspace(0, 2 * np.pi, 361)
+        fine = np.interp(th, np.arange(n + 1) * 2 * np.pi / n, 100 * np.append(p, p[0]))
+        ax.plot(th, fine, color="#F58518", lw=2.5, label="von Mises fit")
+        ax.set_theta_zero_location("N"); ax.set_theta_direction(-1)
+        ax.set_xticks(np.arange(0, n, 2) * 2 * np.pi / n, V.COMPASS_16[::2] if n == 16 else None)
+        ax.set_title(f"Share of {name} by direction (%)", pad=16)
+    fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncols=2, frameon=False)
+    fig.savefig(RESULTS / "figures/step12_von_mises.png", dpi=130, bbox_inches="tight")
+    report.append("Directions are logged in 16 steps of 22.5 deg, so the fit uses the probability of each step, not exact angles.\n"
+                  "A spread narrower than one step (about 11 deg) only means 'nearly all in one sector': kappa is capped at 148.\n"
+                  "Five curves was the most tried; four fit held-out weeks almost as well, so the small peaks are not firm.\n")
+    (RESULTS / "step12_mlp_von_mises_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=list(range(1, 12)))
+    p.add_argument("--step", type=int, required=True, choices=list(range(1, 13)))
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: step10, 11: step11}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: step10, 11: step11, 12: step12}[args.step]()
 
 
 if __name__ == "__main__":

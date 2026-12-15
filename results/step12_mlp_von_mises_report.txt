@@ -1,0 +1,74 @@
+
+=== MLP: blocked CV on training weeks (RMSE kWh) ===
+                                                         params  RMSE  std_test_score
+{'alpha': 0.01, 'hidden_layer_sizes': (64, 32), 'max_iter': 20} 20.94            2.07
+ {'alpha': 1.0, 'hidden_layer_sizes': (64, 32), 'max_iter': 20} 21.08            2.54
+ {'alpha': 1.0, 'hidden_layer_sizes': (64, 32), 'max_iter': 60} 21.18            2.85
+    {'alpha': 1.0, 'hidden_layer_sizes': (32,), 'max_iter': 20} 21.38            3.19
+{'alpha': 0.01, 'hidden_layer_sizes': (64, 32), 'max_iter': 60} 21.38            1.92
+    {'alpha': 1.0, 'hidden_layer_sizes': (32,), 'max_iter': 60} 21.48            2.98
+   {'alpha': 0.01, 'hidden_layer_sizes': (32,), 'max_iter': 60} 21.49            2.77
+   {'alpha': 0.01, 'hidden_layer_sizes': (32,), 'max_iter': 20} 21.55            2.97
+
+===    Other models' CV scores ===
+                     MAE_kwh  RMSE_kwh  total_err_%                                                                                                 best_params  RMSE_vs_Weibull_%
+model                                                                                                                                                                             
+Weibull baseline      15.256    33.503        4.019                                                                                                           -              0.000
+Persistence (extra)    8.207    23.259        0.002                                                                                                           -            -30.575
+SVR                    8.728    22.426       -9.554                {'regressor__svr__C': 10, 'regressor__svr__epsilon': 0.05, 'regressor__svr__gamma': 'scale'}            -33.064
+RandomForest           8.314    21.516       -2.003                                                {'max_depth': 8, 'max_features': 0.5, 'min_samples_leaf': 5}            -35.779
+XGBoost                8.498    21.258       -0.537  {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 3, 'min_child_weight': 10, 'subsample': 0.8}            -36.550
+
+=== Test weeks ===
+                     RMSE_kwh  MAE_kwh     r2  total_err_%
+Weibull baseline       39.185   17.380  0.409      -28.994
+Persistence (extra)    24.596    8.664  0.767       -0.104
+SVR                    25.146    9.389  0.757      -14.291
+RandomForest           22.637    8.601  0.803       -6.524
+XGBoost                23.165    8.697  0.794       -7.153
+LSTM                   23.848   11.512  0.781        2.892
+MLP                    22.395    8.558  0.807       -1.033
+
+=== Same training folds, RMSE kWh (predictions clipped the same way) ===
+               mean  fold 1  fold 2  fold 3  fold 4  fold 5
+RandomForest  21.52   20.28   18.44   18.48   28.19   22.19
+XGBoost       21.26   20.41   18.36   18.49   25.98   23.05
+MLP seed 42   20.90   20.85   18.90   18.45   24.01   22.28
+MLP seed 43   21.40   22.46   18.76   18.77   24.76   22.24
+MLP seed 44   20.83   20.41   18.76   18.58   23.94   22.43
+MLP seed 45   21.45   21.07   18.95   18.13   27.04   22.05
+MLP seed 46   20.90   21.16   18.50   18.12   24.33   22.37
+
+=== Test weeks resampled 2000x: MLP RMSE minus random forest RMSE (kWh) ===
+90% range -0.44 to 0.18; MLP better in 88% of resamples
+
+=== von Mises mixture: how many curves? (held-out training weeks; higher is better) ===
+        held_out_log_likelihood
+curves                         
+1                       -2.6513
+2                       -2.4206
+3                       -2.3405
+4                       -2.2742
+5                       -2.2712
+Evenly spread directions would score -2.7726. Chosen: 5 curve(s).
+
+=== Direction by time: fitted peaks (whole record) ===
+   centre_deg  kappa  spread_deg  share_%
+0       324.0  105.7         5.6     36.6
+1       277.3   33.4        10.0     20.7
+2       200.8    0.2       117.9     20.6
+3        95.4   59.4         7.5     19.3
+4        35.4  148.4         4.7      2.7
+Largest gap between fit and data in any sector: 0.9 points of share
+
+=== Direction by energy: fitted peaks (whole record) ===
+   centre_deg  kappa  spread_deg  share_%
+0        96.5  148.4         4.7     81.8
+1       135.1    2.5        42.4      6.4
+2       323.8  148.4         4.7      5.7
+3       276.9  148.4         4.7      4.6
+4       217.2   26.6        11.2      1.4
+Largest gap between fit and data in any sector: 0.2 points of share
+Directions are logged in 16 steps of 22.5 deg, so the fit uses the probability of each step, not exact angles.
+A spread narrower than one step (about 11 deg) only means 'nearly all in one sector': kappa is capped at 148.
+Five curves was the most tried; four fit held-out weeks almost as well, so the small peaks are not firm.
