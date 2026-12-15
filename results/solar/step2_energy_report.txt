@@ -1,0 +1,76 @@
+
+=== Half-hours treated as shaded (by month and interval start); learned from training weeks only ===
+ts       11.5  12.0  12.5  13.0  13.5  14.0
+ts                                         
+2023-11     1     1     1     1     1     0
+2023-12     4    17    17    17    17    13
+2024-01     0    23    31    31    31    27
+2024-02     0     0    29    29    27     0
+2024-03     0     0    26    12     0     0
+2024-09     0     3     2     0     0     0
+2024-10     0    30    30    17     0     0
+2024-11     0    16    16    16     1     0
+2024-12     0     6     6     6     6     6
+2025-01     0    23    31    31    31    27
+2025-02     0     0    16    16    16     0
+
+=== Test of the estimate: same hours hidden on days without shadow, then compared with the measurement ===
+            days  bias_%  half_hour_MAE_W_m2  daily_gap_MAE_%  mean_measured_W_m2
+13-14 h    125.0    -3.1                90.4             11.0               682.6
+12.5-14 h  125.0    -2.5               103.1             12.2               699.3
+12-14.5 h  125.0    -4.0               103.0             10.6               685.5
+
+=== Extra sunlight from the correction under other shadow settings, % (0.93 and 3 deg used) ===
+      2 deg  3 deg
+0.85    5.4    6.2
+0.90    5.8    6.5
+0.93    6.1    7.3
+
+=== Shadow check after the correction (should be near 1 everywhere) ===
+sun_azimuth    (150, 175]  (175, 185]  (185, 195]  (195, 205]  (205, 215]  (215, 225]  (225, 250]
+sun_elevation                                                                                    
+(77, 90]             0.96         NaN         NaN        0.93        0.97        0.93        0.95
+(70, 77]             0.90         NaN        0.90        0.88         NaN        0.86        0.93
+(60, 70]             1.00         NaN        0.99        0.98        0.93        0.94        0.91
+(50, 60]             1.00        0.96        0.97        0.97        0.96        0.96        0.93
+(40, 50]              NaN         NaN         NaN         NaN        0.96        0.94        0.93
+
+=== Assumed panel ===
+name: generic 1 kW polycrystalline (PLACEHOLDER)
+rated_kw: 1.0
+temp_coeff_per_c: -0.0041
+other_losses: 0.14
+faiman_u0: 25.0
+faiman_u1: 6.84
+tilt: 13.0
+azimuth: 180.0
+albedo: 0.2
+
+=== Energy from the reference panel (all recorded half-hours) ===
+                       as measured  corrected
+sunlight_kwh_m2_day          4.667      5.006
+record_kwh                1274.239   1370.890
+kwh_per_year_scaled       1394.246   1499.999
+kwh_per_year_by_month     1348.956   1423.391
+capacity_factor_%           15.916     17.123
+heat_loss_%                  7.139      7.543
+performance_ratio            0.799      0.795
+
+=== Panel energy per day by month (kWh per kW installed) ===
+         as measured  corrected  change_%
+ts                                       
+2023-11         2.61       3.04     16.47
+2023-12         2.72       3.13     15.16
+2024-01         3.50       4.03     15.15
+2024-02         4.36       4.98     14.31
+2024-03         4.66       4.88      4.69
+2024-04         5.05       5.05      0.00
+2024-05         4.03       4.03      0.00
+2024-06         3.81       3.81      0.00
+2024-07         3.04       3.04      0.00
+2024-09         3.55       3.62      2.06
+2024-10         3.05       3.24      6.04
+2024-11         3.24       3.52      8.75
+2024-12         2.64       3.06     16.18
+2025-01         3.67       4.34     18.23
+2025-02         4.61       5.31     15.06

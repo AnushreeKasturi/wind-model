@@ -192,13 +192,19 @@ All figures below are on the 10 held-out test weeks (3,296 half-hours, 981 of th
 
 ## Solar model (in progress)
 
-Run with `python run_solar.py --step 1`. It shares the source file, the corrected clock and the test weeks with the wind model.
+Run with `python run_solar.py --step N` (1-2 so far), after `run_wind.py` steps 1-4. It shares the source file, the corrected clock and the test weeks with the wind model.
 
 - **Step 1, load and validate (done).** `Solar Rad.` is the measured sunlight. It has no impossible values: no light in full darkness and nothing more than 20% above clear sky. The mean as measured is 4.69 kWh/m² per day over 328 full days, 67% of clear sky.
 - **A fixed object shades the sensor around midday.** On clear days the reading falls to 10–50% of normal when the sun is roughly south to south-southwest (about 185–215°) and below about 76° elevation. That is mostly 12:30–14:00, from November to mid-March; in April and May the sun passes above it. The readings are therefore too low in those months (see the report for the estimated loss).
 - **Calculated columns are not used.** `GHI`, `DNI`, `DHI`, `Total Irradiance Nominal`, `Cell Temperature` and `PV Actual Power` are calculated from the corrupted `Datetime`. They show up to 1,020 W/m² of sunlight and 245 of PV power in full darkness.
 - **No measured panel output exists**, so solar energy will rest on an assumed panel, as the wind side rests on an assumed turbine.
-- Report: `results/solar/step1_validation_report.txt`.
+- **Step 2, shadow correction and panel energy (done).**
+  - *Correction.* 708 shaded half-hours are replaced by an estimate from the readings before and after them. Shaded sun positions are learned from clear days in the training weeks only. Every estimated value is marked, and the as-measured result is kept beside the corrected one.
+  - *Test of the estimate.* With the same hours hidden on 125 days without shadow, the estimate came out 2.5-4% below the measurement. The typical error is about 100 W/m² for one half-hour and 11% for a day's hidden hours.
+  - *Assumed panel.* Generic 1 kW polycrystalline: -0.41% per °C, 14% other losses, 13° tilt, facing south. These are assumptions, not a real product.
+  - *Result.* About 1,420 kWh per year per kW installed with the correction and 1,350 as measured (monthly means weighted by month length; August 2024 is missing and filled with the mean of July and September). Heat costs about 7.5%.
+  - Beam and diffuse light are estimated from total sunlight with a standard formula (Erbs), because the station does not measure them separately.
+- Reports: `results/solar/step1_validation_report.txt`, `results/solar/step2_energy_report.txt`.
 
 ## Next steps
 

@@ -11,8 +11,19 @@ import argparse
 import numpy as np
 import pandas as pd
 
-from run_wind import CONFIG, DATA, RESULTS, set_seeds, show
+from run_wind import CONFIG, DATA, RESULTS, ROOT, set_seeds, show
 from src import solar as S
+
+# ASSUMED panel (no measured panel output exists): generic polycrystalline.
+PANEL = {
+    "name": "generic 1 kW polycrystalline (PLACEHOLDER)",
+    "rated_kw": 1.0,
+    "temp_coeff_per_c": -0.0041,  # typical polycrystalline power loss per deg C
+    "other_losses": 0.14,         # wiring, dirt, reflection, inverter
+    "faiman_u0": 25.0, "faiman_u1": 6.84,  # cell cooling, open rack
+    "tilt": 13.0, "azimuth": 180.0,        # reference: tilt = latitude, facing south
+    "albedo": 0.2,
+}
 
 
 def step1() -> None:
@@ -72,13 +83,92 @@ def step1() -> None:
     (RESULTS / "solar/step1_validation_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+def per_year(e: pd.Series) -> tuple[float, float]:
+    """kWh per year two ways: recorded hours scaled to 8,760, and monthly means
+    weighted by month length (August, not recorded, = mean of July and September)."""
+    m = e.groupby((e.index - pd.Timedelta(minutes=15)).month).mean().reindex(range(1, 13))
+    m[8] = (m[7] + m[9]) / 2
+    days = np.array([31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
+    return e.mean() * 2 * 8760, float((m.to_numpy() * 48 * days).sum())
+
+
+def step2() -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    report = []
+    d = pd.read_parquet(DATA / "clean/solar_clean.parquet")
+    role = pd.read_parquet(ROOT / "features/wind_split.parquet")["role"]
+    wind = pd.read_parquet(ROOT / "features/wind_features.parquet")["wind_speed"]
+    if not (d.index.equals(role.index) and d.index.equals(wind.index)):
+        raise ValueError("solar and wind rows do not line up; rerun run_wind.py steps 1-4")
+
+    shaded = S.shaded_rows(d, role == "train")
+    d["ghi_corrected"], d["estimated"] = S.fill_from_neighbours(d, shaded), shaded
+    hh = (d.index - pd.Timedelta(minutes=15)).hour + ((d.index - pd.Timedelta(minutes=15)).minute >= 30) * 0.5
+    report.append(show("Half-hours treated as shaded (by month and interval start); learned from training weeks only",
+                       d[shaded].groupby([d.index[shaded].to_period("M"), hh[shaded]]).size().unstack(fill_value=0)))
+    report.append(show("Test of the estimate: same hours hidden on days without shadow, then compared with the "
+                       "measurement", pd.concat({f"{a:g}-{b + .5:g} h": S.test_fill(d, shaded, a, b).iloc[0]
+                                                 for a, b in [(13.0, 13.5), (12.5, 13.5), (12.0, 14.0)]}, axis=1).T.round(1)))
+    report.append(show("Extra sunlight from the correction under other shadow settings, % (0.93 and 3 deg used)", pd.DataFrame(
+        {f"{r:g} deg": {t: 100 * (S.fill_from_neighbours(d, S.shaded_rows(d, role == "train", r, t)).sum()
+                                  / d["ghi"].sum() - 1) for t in (0.85, 0.90, 0.93)} for r in (2.0, 3.0)}).round(1)))
+    left, _, _ = S.shadow_check(d.assign(clear_index=(d["ghi_corrected"] / d["ghi_clear"]).where(d["sun_elevation"] > 10),
+                                         ghi=d["ghi_corrected"]))
+    report.append(show("Shadow check after the correction (should be near 1 everywhere)", left))
+
+    report.append(show("Assumed panel", "\n".join(f"{k}: {v}" for k, v in PANEL.items())))
+    w = wind.fillna(wind.median())
+    res = {}
+    for name, col in [("as measured", "ghi"), ("corrected", "ghi_corrected")]:
+        parts = S.split_diffuse(d[col], d)
+        poa = S.panel_irradiance(d[col], parts, d, PANEL["tilt"], PANEL["azimuth"], PANEL["albedo"])
+        res[name] = S.panel_energy(poa, d["temp_c"], w, PANEL, CONFIG["step_hours"]).assign(ghi=d[col], **parts)
+    rows = []
+    for name, r in res.items():
+        simple, monthly = per_year(r["energy_kwh"])
+        stc = PANEL["rated_kw"] * r["poa"].sum() / 1000 * CONFIG["step_hours"]
+        lit = r["poa"] > 0
+        hot = 1 + PANEL["temp_coeff_per_c"] * ((r["cell_c"] * r["poa"])[lit].sum() / r["poa"][lit].sum() - 25)
+        rows.append({"": name, "sunlight_kwh_m2_day": r["ghi"].mean() * 24 / 1000, "record_kwh": r["energy_kwh"].sum(),
+                     "kwh_per_year_scaled": simple, "kwh_per_year_by_month": monthly,
+                     "capacity_factor_%": 100 * simple / 8760 / PANEL["rated_kw"],
+                     "heat_loss_%": 100 * (1 - hot), "performance_ratio": r["energy_kwh"].sum() / stc})
+    report.append(show("Energy from the reference panel (all recorded half-hours)",
+                       pd.DataFrame(rows).set_index("").T.round(3)))
+    m = pd.DataFrame({n: r["energy_kwh"].groupby(r.index.to_period("M")).mean() * 48 for n, r in res.items()})
+    m["change_%"] = 100 * (m["corrected"] / m["as measured"] - 1)
+    report.append(show("Panel energy per day by month (kWh per kW installed)", m.round(2)))
+
+    res["corrected"].join(d[["estimated"]]).join(
+        res["as measured"]["energy_kwh"].rename("energy_kwh_as_measured")).to_parquet(ROOT / "features/solar_target.parquet")
+    fig, ax = plt.subplots(1, 2, figsize=(12, 4.2))
+    win = d.index.month.isin([12, 1, 2])
+    prof = d[win].groupby(hh[win])[["ghi_clear", "ghi_corrected", "ghi"]].mean()
+    for c, col, lab in [("ghi_clear", "#bbbbbb", "clear sky (calculated)"), ("ghi_corrected", "#4C78A8", "shadow corrected"),
+                        ("ghi", "#F58518", "as measured")]:
+        ax[0].plot(prof.index, prof[c], color=col, label=lab)
+    ax[0].set(xlabel="hour (interval start)", ylabel="W/m²", title="Average day, December to February"); ax[0].legend(frameon=False)
+    x = np.arange(len(m))
+    ax[1].bar(x - 0.2, m["as measured"], 0.4, color="#F58518", label="as measured")
+    ax[1].bar(x + 0.2, m["corrected"], 0.4, color="#4C78A8", label="shadow corrected")
+    ax[1].set_xticks(x, [str(i) for i in m.index], rotation=60)
+    ax[1].set(ylabel="kWh per day", title="1 kW panel, 13° tilt, facing south", ylim=(0, m.iloc[:, :2].max().max() * 1.25))
+    ax[1].legend(frameon=False, ncols=2, loc="upper right")
+    fig.tight_layout()
+    fig.savefig(RESULTS / "solar/figures/step2_energy.png", dpi=130)
+    (RESULTS / "solar/step2_energy_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 170)
-    {1: step1}[args.step]()
+    {1: step1, 2: step2}[args.step]()
 
 
 if __name__ == "__main__":

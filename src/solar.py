@@ -135,3 +135,95 @@ def shadow_check(d: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, int]:
     g = pd.DataFrame({"clear_days": t.groupby(m)["date"].nunique(),
                       "lost_%": 100 * lost.groupby(m).sum() / (t["ghi"] + lost).groupby(m).sum()}).round(1)
     return grid, g, int(ok.sum())
+
+
+# ---------------------------------------------------------------- step 2
+def _midpoints(idx: pd.DatetimeIndex) -> tuple[np.ndarray, pd.DatetimeIndex]:
+    mid = idx - pd.Timedelta(minutes=15)
+    return np.asarray(mid.hour + (mid.minute >= 30) * 0.5), mid.normalize()
+
+
+def _sky_vector(el: np.ndarray, az: np.ndarray) -> np.ndarray:
+    e, a = np.radians(el), np.radians(az)
+    return np.column_stack([np.cos(e) * np.sin(a), np.cos(e) * np.cos(a), np.sin(e)])
+
+
+def shaded_rows(d: pd.DataFrame, learn: pd.Series, radius_deg: float = 3.0,
+                threshold: float = 0.93, min_points: int = 3) -> pd.Series:
+    """Rows whose sun position is one where the sensor is normally shaded.
+
+    Learned from clear days inside `learn` (training weeks). Each clear-day
+    reading is divided by a line drawn between that day's late-morning and
+    mid-afternoon clear index; a position is shaded when the median of the
+    readings within `radius_deg` of it is below `threshold`. The rule uses the
+    sun's position only, never the reading being judged."""
+    hh, date = _midpoints(d.index)
+    t = pd.DataFrame({"hh": hh, "date": date, "k": d["clear_index"].to_numpy(),
+                      "learn": learn.to_numpy()}, index=d.index)
+    p = t[t["learn"]].pivot_table(index="date", columns="hh", values="k")
+    am, pm = p[[10, 10.5, 11]], p[[14.5, 15, 15.5]]
+    ok = (am.min(axis=1, skipna=False) > 0.85) & (pm.min(axis=1, skipna=False) > 0.75)
+    a, b = t["date"].map(am.mean(axis=1)[ok]), t["date"].map(pm.mean(axis=1)[ok])
+    ratio = t["k"] / (a + (b - a) * (t["hh"] - 10.5) / 4.5)
+    ref = (t["learn"] & ratio.notna() & t["hh"].between(10, 15.5)).to_numpy()
+    vec = _sky_vector(d["sun_elevation"].to_numpy(), d["sun_azimuth"].to_numpy())
+    cand = np.flatnonzero((d["sun_azimuth"].between(170, 225) & (d["sun_elevation"] > 35)).to_numpy())
+    near = vec[cand] @ vec[ref].T >= np.cos(np.radians(radius_deg))
+    r = ratio.to_numpy()[ref]
+    out = np.zeros(len(d), bool)
+    for i, n in zip(cand, near):
+        out[i] = n.sum() >= min_points and np.median(r[n]) < threshold
+    return pd.Series(out, index=d.index)
+
+
+def fill_from_neighbours(d: pd.DataFrame, mask: pd.Series) -> pd.Series:
+    """Sunlight with masked rows estimated: the clear index is interpolated in
+    time between the readings before and after, then scaled by clear sky."""
+    _, date = _midpoints(d.index)
+    k = d["clear_index"].mask(mask).groupby(date).transform(
+        lambda v: v.interpolate(limit_area="inside"))
+    return d["ghi"].where(~mask, (k * d["ghi_clear"]).fillna(d["ghi"]))
+
+
+def test_fill(d: pd.DataFrame, shaded: pd.Series, first: float, last: float) -> pd.DataFrame:
+    """Hide first..last (interval start hours) on full days with no shadow,
+    estimate them, and compare with what was measured."""
+    hh, date = _midpoints(d.index)
+    g = pd.DataFrame({"s": shaded.to_numpy(), "n": 1}, index=d.index).groupby(date).agg({"s": "sum", "n": "sum"})
+    use = pd.Series(date, index=d.index).isin(g.index[(g["s"] == 0) & (g["n"] == 48)])
+    hide = use & (hh >= first) & (hh <= last)
+    est, true = fill_from_neighbours(d, hide)[hide], d.loc[hide, "ghi"]
+    day = pd.DataFrame({"est": est, "true": true}).groupby(date[hide.to_numpy()]).mean()
+    return pd.DataFrame([{"days": len(day), "bias_%": 100 * (est.sum() / true.sum() - 1),
+                          "half_hour_MAE_W_m2": (est - true).abs().mean(),
+                          "daily_gap_MAE_%": 100 * (day["est"] - day["true"]).abs().mean() / day["true"].mean(),
+                          "mean_measured_W_m2": true.mean()}])
+
+
+def split_diffuse(ghi: pd.Series, d: pd.DataFrame) -> pd.DataFrame:
+    """Split global sunlight into beam and diffuse (Erbs et al. 1982)."""
+    kt = (ghi / d["ghi_ext"]).where(d["ghi_ext"] > 0, 0).clip(0, 1)
+    f = np.where(kt <= 0.22, 1 - 0.09 * kt,
+                 np.where(kt <= 0.8, 0.9511 - 0.1604 * kt + 4.388 * kt**2 - 16.638 * kt**3 + 12.336 * kt**4, 0.165))
+    f = np.where(d["sun_elevation"] < 5, 1.0, f)  # beam is unreliable at the horizon
+    return pd.DataFrame({"dhi": ghi * f, "bhi": ghi * (1 - f)}, index=d.index)
+
+
+def panel_irradiance(ghi: pd.Series, parts: pd.DataFrame, d: pd.DataFrame,
+                     tilt: float, azimuth: float, albedo: float) -> pd.Series:
+    """Sunlight on a tilted panel, W/m^2 (Hay-Davies sky, isotropic ground)."""
+    b, el = np.radians(tilt), np.radians(d["sun_elevation"])
+    cos_i = np.sin(el) * np.cos(b) + np.cos(el) * np.sin(b) * np.cos(np.radians(d["sun_azimuth"] - azimuth))
+    rb = (cos_i.clip(lower=0) / np.sin(el).clip(lower=np.sin(np.radians(5)))).where(d["sun_elevation"] > 0, 0)
+    ai = (parts["bhi"] / d["ghi_ext"]).where(d["ghi_ext"] > 0, 0).clip(0, 1)
+    sky = parts["dhi"] * (ai * rb + (1 - ai) * (1 + np.cos(b)) / 2)
+    return parts["bhi"] * rb + sky + ghi * albedo * (1 - np.cos(b)) / 2
+
+
+def panel_energy(poa: pd.Series, temp_c: pd.Series, wind_ms: pd.Series, panel: dict,
+                 step_hours: float) -> pd.DataFrame:
+    """Cell temperature (Faiman) and energy per interval, kWh."""
+    cell = temp_c + poa / (panel["faiman_u0"] + panel["faiman_u1"] * wind_ms)
+    kw = (panel["rated_kw"] * poa / 1000 * (1 + panel["temp_coeff_per_c"] * (cell - 25))
+          * (1 - panel["other_losses"])).clip(lower=0)
+    return pd.DataFrame({"poa": poa, "cell_c": cell, "power_kw": kw, "energy_kwh": kw * step_hours})
