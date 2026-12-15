@@ -2,6 +2,19 @@
 
 Wind model for a student project. It turns weather-station data from one fixed site (12.894 N, 77.6757 E, Bengaluru) into a wind rose of energy per direction sector. Later it will be combined with a solar model to choose where to place turbines and panels.
 
+**Live calculator:** https://anushreekasturi.github.io/wind-model/web/
+
+## Summary
+
+- **The wind is weak.** The mean speed is 2.4 m/s at the sensor. A placeholder 1.5 MW turbine at 80 m would run at a capacity factor of about 2% (2–14% across the assumptions tested).
+- **Most of the energy comes from the east.** East gives about 70% of the turbine energy (likely range 57–78%), mainly in May–September. The wind blows most often from the north-west, but those winds carry little energy.
+- **Forecasting the next half-hour.** Random forest is the best model (R² 0.80 on 10 held-out weeks). Its RMSE is 42% lower than the Weibull baseline's, but only 8% lower than simply repeating the last half-hour.
+- **Main caveats.** The sensor height and turbine are assumed, and the wind vane alignment is unverified. See [Limits](#limits).
+
+![Measured wind rose: how often the wind blows from each direction, and each direction's share of wind energy](results/figures/step2_wind_rose_measured.png)
+
+*Left: how often the wind blows from each direction. Right: each direction's share of the wind energy at sensor height, where east has 53%. Its share rises to 70% for the turbine, because the power curve ignores winds below cut-in.*
+
 ## Run
 
 ```
@@ -120,7 +133,7 @@ It also carries the site, the period, every assumption, column definitions and c
 
 ### Web calculator (`web/index.html`)
 
-Open the file in a browser; it needs no server. Enter sensor height, site elevation, wind shear, a vane correction and a turbine (the generic 1.5 MW or 10 kW, or your own speed/power table) with its hub height. The page recomputes:
+Use the [live version](https://anushreekasturi.github.io/wind-model/web/), or open the file in a browser; it needs no server. Enter sensor height, site elevation, wind shear, a vane correction and a turbine (the generic 1.5 MW or 10 kW, or your own speed/power table) with its hub height. The page recomputes:
 - energy per year, capacity factor, mean hub speed and time above cut-in;
 - the energy wind rose against direction frequency;
 - the power curve over the site's hub-speed histogram;
@@ -172,3 +185,9 @@ All figures below are on the 10 held-out test weeks (3,296 half-hours, 981 of th
 - **Very low wind.** Mean speed is 2.4 m/s at the sensor, 71% of steps produce zero energy, and the capacity factor is about 2% on the placeholder turbine.
 - **Placeholder assumptions.** Every energy figure depends on the assumed sensor height, hub height, shear and power curve, and on the unverified vane alignment.
 - **Forecasts, not climatology.** The models forecast 30 min ahead from past wind. They do not give a long-term energy rose by themselves.
+
+## Next steps
+
+1. Build the solar model.
+2. Combine wind and solar to choose turbine and panel placement, using `results/wind_rose_export.json` for the wind side. Check whether monsoon wind offsets lower monsoon solar output.
+3. Check the wind vane alignment at the station, and replace the assumed sensor height and turbine if real values become available.
