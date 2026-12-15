@@ -11,7 +11,7 @@ import argparse
 import numpy as np
 import pandas as pd
 
-from run_wind import CONFIG, DATA, RESULTS, ROOT, set_seeds, show
+from run_wind import CONFIG, DATA, RESULTS, ROOT, SEED, set_seeds, show
 from src import solar as S
 
 # ASSUMED panel (no measured panel output exists): generic polycrystalline.
@@ -162,13 +162,98 @@ def step2() -> None:
     (RESULTS / "solar/step2_energy_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+SECTORS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
+AZIMUTHS = np.arange(16) * 22.5
+TILTS = np.arange(0, 91, 5)
+
+
+def step3() -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    report = []
+    d = pd.read_parquet(DATA / "clean/solar_clean.parquet")
+    t = pd.read_parquet(ROOT / "features/solar_target.parquet")
+    wind = pd.read_parquet(ROOT / "features/wind_features.parquet")["wind_speed"]
+    wind = wind.fillna(wind.median())
+    w = S.month_weights(d.index)
+    e = {name: S.orientation_energy(g, d, wind, PANEL, CONFIG["step_hours"], AZIMUTHS, TILTS)
+         for name, g in [("corrected", t["ghi"]), ("as measured", d["ghi"])]}
+    year = {k: pd.DataFrame(np.einsum("i,ijk->jk", w, v), index=SECTORS, columns=TILTS) for k, v in e.items()}
+    for k, y in year.items():
+        report.append(show(f"Sun rose, {k}: kWh per year per kW by direction the panel faces (rows) and tilt (columns)",
+                           y.iloc[:, ::2].round(0).astype(int)))
+
+    boot = S.bootstrap_year(e["corrected"], d.index, 1000, SEED)
+    rows = []
+    for k, y in year.items():
+        a, b = np.unravel_index(y.to_numpy().argmax(), y.shape)
+        rows.append({"": k, "best_direction": SECTORS[a], "best_tilt": TILTS[b], "kwh": y.iloc[a, b],
+                     "flat_kwh": y.loc["S", 0], "gain_over_flat_%": 100 * (y.iloc[a, b] / y.loc["S", 0] - 1)})
+    report.append(show("Best fixed panel", pd.DataFrame(rows).set_index("").round(1)))
+    best = [np.unravel_index(x.argmax(), x.shape) for x in boot]
+    report.append(show("Best direction over 1,000 weekly resamples of the corrected record (% of resamples)",
+                       (100 * pd.Series([SECTORS[a] for a, _ in best]).value_counts(normalize=True)).round(1)))
+    report.append(show("Best tilt over the same resamples (5th, 50th, 95th percentile)",
+                       np.percentile([TILTS[b] for _, b in best], [5, 50, 95])))
+
+    y = year["corrected"]
+    top = y.to_numpy().max()
+    near = y >= 0.98 * top
+    report.append(show("Directions and tilts within 2% of the best", "\n".join(
+        f"{s:>3}: {', '.join(str(c) for c in TILTS[near.loc[s].to_numpy()])}" for s in SECTORS if near.loc[s].any())))
+    rose = []
+    for i, s in enumerate(SECTORS):
+        j = int(y.loc[s].to_numpy().argmax())
+        lo, hi = np.percentile(boot[:, i, 6], [5, 95])
+        rose.append({"direction": s, "best_tilt": TILTS[j], "kwh_at_best_tilt": y.iloc[i, j],
+                     "kwh_at_30deg": y.loc[s, 30], "p05": lo, "p95": hi, "kwh_vertical": y.loc[s, 90],
+                     "30deg_vs_best_%": 100 * (y.loc[s, 30] / top - 1)})
+    rose = pd.DataFrame(rose).set_index("direction")
+    report.append(show("By direction, corrected (p05-p95: weekly resampling, 30 deg tilt)", rose.round(1)))
+
+    # Where direct sunlight comes from: the counterpart of the wind rose.
+    sec = ((d["sun_azimuth"] + 11.25) % 360 // 22.5).astype(int)
+    beam = (t["bhi"] / np.sin(np.radians(d["sun_elevation"])).clip(lower=np.sin(np.radians(5)))).where(d["sun_elevation"] > 5, 0)
+    arr = pd.Series(beam.to_numpy() * w * 0.5 / 1000).groupby(sec.to_numpy()).sum().reindex(range(16), fill_value=0)
+    arr.index = SECTORS
+    report.append(show("Direct sunlight by the direction it comes from (kWh/m2 per year, facing the sun)",
+                       pd.DataFrame({"kwh_m2": arr, "share_%": 100 * arr / arr.sum()}).round(1)))
+    month = (d.index - pd.Timedelta(minutes=15)).month
+    tm = pd.DataFrame({m: e["corrected"][month == m][:, 8, :].mean(axis=0) * 48 for m in np.unique(month)}, index=TILTS).T
+    report.append(show("Facing south, by month: best tilt and kWh per day at 0, 15 and 30 deg",
+                       pd.DataFrame({"best_tilt": tm.idxmax(axis=1), "0": tm[0], "15": tm[15], "30": tm[30]}).round(2)))
+
+    out = pd.concat({k: v.rename_axis("direction").rename_axis("tilt", axis=1).stack() for k, v in year.items()}, axis=1)
+    out.round(2).reset_index().to_json(RESULTS / "solar/sun_rose.json", orient="records", indent=1)
+
+    fig = plt.figure(figsize=(12, 5.4))
+    ax = fig.add_subplot(1, 2, 1, projection="polar")
+    th, r = np.radians(np.append(AZIMUTHS - 11.25, 348.75)), np.append(TILTS - 2.5, 92.5)
+    r[0] = 0
+    pc = ax.pcolormesh(th, r, y.to_numpy().T, cmap="YlOrRd", shading="flat")
+    fig.colorbar(pc, ax=ax, shrink=0.75, pad=0.12, label="kWh per year per kW")
+    ax.set_title("Panel energy: direction faced, tilt outward\n(centre = flat, edge = vertical)", pad=18)
+    ax.set_yticks([30, 60, 90], ["30°", "60°", "90°"])
+    ax2 = fig.add_subplot(1, 2, 2, projection="polar")
+    ax2.bar(np.radians(AZIMUTHS), 100 * arr / arr.sum(), width=np.radians(20), color="#F58518")
+    ax2.set_title("Where direct sunlight comes from\n(% of the year's direct sunlight)", pad=18)
+    for a in (ax, ax2):
+        a.set_theta_zero_location("N"); a.set_theta_direction(-1)
+        a.set_xticks(np.radians(AZIMUTHS), SECTORS)
+    fig.tight_layout()
+    fig.savefig(RESULTS / "solar/figures/step3_sun_rose.png", dpi=130)
+    (RESULTS / "solar/step3_sun_rose_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 170)
-    {1: step1, 2: step2}[args.step]()
+    {1: step1, 2: step2, 3: step3}[args.step]()
 
 
 if __name__ == "__main__":

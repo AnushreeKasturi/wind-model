@@ -227,3 +227,51 @@ def panel_energy(poa: pd.Series, temp_c: pd.Series, wind_ms: pd.Series, panel: d
     kw = (panel["rated_kw"] * poa / 1000 * (1 + panel["temp_coeff_per_c"] * (cell - 25))
           * (1 - panel["other_losses"])).clip(lower=0)
     return pd.DataFrame({"poa": poa, "cell_c": cell, "power_kw": kw, "energy_kwh": kw * step_hours})
+
+
+# ---------------------------------------------------------------- step 3
+def month_weights(idx: pd.DatetimeIndex) -> np.ndarray:
+    """Weight per half-hour so the record stands for one average year: each
+    calendar month counts by its length however often it was recorded. August
+    (not recorded) is represented by equal parts of July and September."""
+    month = (idx - pd.Timedelta(minutes=15)).month
+    days = {1: 31, 2: 28.25, 3: 31, 4: 30, 5: 31, 6: 30, 7: 31, 8: 31, 9: 30, 10: 31, 11: 30, 12: 31}
+    n = pd.Series(month).value_counts()
+    if 8 not in n.index:
+        half = days.pop(8) / 2
+        days[7], days[9] = days[7] + half, days[9] + half
+    return np.array([days[m] * 48 / n[m] for m in month])
+
+
+def orientation_energy(ghi: pd.Series, d: pd.DataFrame, wind_ms: pd.Series, panel: dict, step_hours: float,
+                       azimuths: np.ndarray, tilts: np.ndarray) -> np.ndarray:
+    """Energy per half-hour (rows) for each direction and tilt: [row, azimuth, tilt]."""
+    parts = split_diffuse(ghi, d)
+    out = np.empty((len(d), len(azimuths), len(tilts)), dtype="float32")
+    for i, a in enumerate(azimuths):
+        for j, t in enumerate(tilts):
+            poa = panel_irradiance(ghi, parts, d, t, a, panel["albedo"])
+            out[:, i, j] = panel_energy(poa, d["temp_c"], wind_ms, panel, step_hours)["energy_kwh"]
+    return out
+
+
+def bootstrap_year(e: np.ndarray, idx: pd.DatetimeIndex, n_boot: int, seed: int) -> np.ndarray:
+    """Yearly energy per direction and tilt, resampling whole weeks inside each
+    calendar month: [boot, azimuth, tilt]. Covers this record's weather only."""
+    rng = np.random.default_rng(seed)
+    mid = idx - pd.Timedelta(minutes=15)
+    w = month_weights(idx)
+    key = pd.Series(mid.to_period("W").astype(str) + "|" + mid.month.astype(str))
+    code, names = pd.factorize(key)
+    # month total weight is kept fixed: work with sums and row counts per week
+    sums = np.stack([e[code == c].sum(axis=0) for c in range(len(names))])
+    rows = np.bincount(code)
+    wt = np.array([w[code == c].sum() for c in range(len(names))])
+    month = np.array([int(n.split("|")[1]) for n in names])
+    out = np.zeros((n_boot, *e.shape[1:]))
+    for m in np.unique(month):
+        g = np.flatnonzero(month == m)
+        for b in range(n_boot):
+            pick = rng.choice(g, len(g))
+            out[b] += wt[g].sum() * sums[pick].sum(axis=0) / rows[pick].sum()
+    return out

@@ -1,0 +1,1826 @@
+[
+ {
+  "direction":"N",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"N",
+  "tilt":5,
+  "corrected":1378.07,
+  "as measured":1315.64
+ },
+ {
+  "direction":"N",
+  "tilt":10,
+  "corrected":1349.26,
+  "as measured":1291.31
+ },
+ {
+  "direction":"N",
+  "tilt":15,
+  "corrected":1313.62,
+  "as measured":1260.62
+ },
+ {
+  "direction":"N",
+  "tilt":20,
+  "corrected":1271.36,
+  "as measured":1223.75
+ },
+ {
+  "direction":"N",
+  "tilt":25,
+  "corrected":1222.78,
+  "as measured":1180.99
+ },
+ {
+  "direction":"N",
+  "tilt":30,
+  "corrected":1168.12,
+  "as measured":1132.55
+ },
+ {
+  "direction":"N",
+  "tilt":35,
+  "corrected":1107.91,
+  "as measured":1078.91
+ },
+ {
+  "direction":"N",
+  "tilt":40,
+  "corrected":1042.74,
+  "as measured":1020.63
+ },
+ {
+  "direction":"N",
+  "tilt":45,
+  "corrected":973.49,
+  "as measured":958.55
+ },
+ {
+  "direction":"N",
+  "tilt":50,
+  "corrected":901.66,
+  "as measured":894.13
+ },
+ {
+  "direction":"N",
+  "tilt":55,
+  "corrected":831.09,
+  "as measured":830.2
+ },
+ {
+  "direction":"N",
+  "tilt":60,
+  "corrected":766.76,
+  "as measured":770.01
+ },
+ {
+  "direction":"N",
+  "tilt":65,
+  "corrected":709.58,
+  "as measured":714.8
+ },
+ {
+  "direction":"N",
+  "tilt":70,
+  "corrected":655.85,
+  "as measured":661.56
+ },
+ {
+  "direction":"N",
+  "tilt":75,
+  "corrected":605.92,
+  "as measured":611.25
+ },
+ {
+  "direction":"N",
+  "tilt":80,
+  "corrected":563.04,
+  "as measured":567.14
+ },
+ {
+  "direction":"N",
+  "tilt":85,
+  "corrected":523.61,
+  "as measured":526.34
+ },
+ {
+  "direction":"N",
+  "tilt":90,
+  "corrected":487.43,
+  "as measured":488.79
+ },
+ {
+  "direction":"NNE",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"NNE",
+  "tilt":5,
+  "corrected":1379.86,
+  "as measured":1317.69
+ },
+ {
+  "direction":"NNE",
+  "tilt":10,
+  "corrected":1352.81,
+  "as measured":1295.4
+ },
+ {
+  "direction":"NNE",
+  "tilt":15,
+  "corrected":1319.01,
+  "as measured":1266.83
+ },
+ {
+  "direction":"NNE",
+  "tilt":20,
+  "corrected":1278.7,
+  "as measured":1232.19
+ },
+ {
+  "direction":"NNE",
+  "tilt":25,
+  "corrected":1232.4,
+  "as measured":1191.97
+ },
+ {
+  "direction":"NNE",
+  "tilt":30,
+  "corrected":1180.67,
+  "as measured":1146.73
+ },
+ {
+  "direction":"NNE",
+  "tilt":35,
+  "corrected":1124.17,
+  "as measured":1097.07
+ },
+ {
+  "direction":"NNE",
+  "tilt":40,
+  "corrected":1063.77,
+  "as measured":1043.82
+ },
+ {
+  "direction":"NNE",
+  "tilt":45,
+  "corrected":1000.46,
+  "as measured":987.94
+ },
+ {
+  "direction":"NNE",
+  "tilt":50,
+  "corrected":935.41,
+  "as measured":929.93
+ },
+ {
+  "direction":"NNE",
+  "tilt":55,
+  "corrected":869.96,
+  "as measured":870.35
+ },
+ {
+  "direction":"NNE",
+  "tilt":60,
+  "corrected":805.93,
+  "as measured":809.97
+ },
+ {
+  "direction":"NNE",
+  "tilt":65,
+  "corrected":745.51,
+  "as measured":751.09
+ },
+ {
+  "direction":"NNE",
+  "tilt":70,
+  "corrected":689.85,
+  "as measured":695.78
+ },
+ {
+  "direction":"NNE",
+  "tilt":75,
+  "corrected":638.88,
+  "as measured":644.25
+ },
+ {
+  "direction":"NNE",
+  "tilt":80,
+  "corrected":592.28,
+  "as measured":596.37
+ },
+ {
+  "direction":"NNE",
+  "tilt":85,
+  "corrected":550.15,
+  "as measured":552.88
+ },
+ {
+  "direction":"NNE",
+  "tilt":90,
+  "corrected":512.93,
+  "as measured":514.28
+ },
+ {
+  "direction":"NE",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"NE",
+  "tilt":5,
+  "corrected":1384.14,
+  "as measured":1321.62
+ },
+ {
+  "direction":"NE",
+  "tilt":10,
+  "corrected":1361.34,
+  "as measured":1303.23
+ },
+ {
+  "direction":"NE",
+  "tilt":15,
+  "corrected":1331.84,
+  "as measured":1278.6
+ },
+ {
+  "direction":"NE",
+  "tilt":20,
+  "corrected":1296.26,
+  "as measured":1248.33
+ },
+ {
+  "direction":"NE",
+  "tilt":25,
+  "corrected":1255.15,
+  "as measured":1212.96
+ },
+ {
+  "direction":"NE",
+  "tilt":30,
+  "corrected":1209.49,
+  "as measured":1173.44
+ },
+ {
+  "direction":"NE",
+  "tilt":35,
+  "corrected":1159.97,
+  "as measured":1130.41
+ },
+ {
+  "direction":"NE",
+  "tilt":40,
+  "corrected":1107.38,
+  "as measured":1084.63
+ },
+ {
+  "direction":"NE",
+  "tilt":45,
+  "corrected":1052.69,
+  "as measured":1036.99
+ },
+ {
+  "direction":"NE",
+  "tilt":50,
+  "corrected":996.18,
+  "as measured":987.21
+ },
+ {
+  "direction":"NE",
+  "tilt":55,
+  "corrected":938.96,
+  "as measured":936.02
+ },
+ {
+  "direction":"NE",
+  "tilt":60,
+  "corrected":881.92,
+  "as measured":883.57
+ },
+ {
+  "direction":"NE",
+  "tilt":65,
+  "corrected":825.84,
+  "as measured":830.25
+ },
+ {
+  "direction":"NE",
+  "tilt":70,
+  "corrected":771.66,
+  "as measured":777.1
+ },
+ {
+  "direction":"NE",
+  "tilt":75,
+  "corrected":719.88,
+  "as measured":725.05
+ },
+ {
+  "direction":"NE",
+  "tilt":80,
+  "corrected":670.76,
+  "as measured":674.86
+ },
+ {
+  "direction":"NE",
+  "tilt":85,
+  "corrected":624.69,
+  "as measured":627.42
+ },
+ {
+  "direction":"NE",
+  "tilt":90,
+  "corrected":582.23,
+  "as measured":583.58
+ },
+ {
+  "direction":"ENE",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"ENE",
+  "tilt":5,
+  "corrected":1390.27,
+  "as measured":1326.85
+ },
+ {
+  "direction":"ENE",
+  "tilt":10,
+  "corrected":1373.56,
+  "as measured":1313.62
+ },
+ {
+  "direction":"ENE",
+  "tilt":15,
+  "corrected":1350.21,
+  "as measured":1294.22
+ },
+ {
+  "direction":"ENE",
+  "tilt":20,
+  "corrected":1320.92,
+  "as measured":1269.32
+ },
+ {
+  "direction":"ENE",
+  "tilt":25,
+  "corrected":1286.7,
+  "as measured":1239.92
+ },
+ {
+  "direction":"ENE",
+  "tilt":30,
+  "corrected":1248.1,
+  "as measured":1206.55
+ },
+ {
+  "direction":"ENE",
+  "tilt":35,
+  "corrected":1205.73,
+  "as measured":1169.78
+ },
+ {
+  "direction":"ENE",
+  "tilt":40,
+  "corrected":1160.75,
+  "as measured":1130.75
+ },
+ {
+  "direction":"ENE",
+  "tilt":45,
+  "corrected":1113.17,
+  "as measured":1089.43
+ },
+ {
+  "direction":"ENE",
+  "tilt":50,
+  "corrected":1063.4,
+  "as measured":1046.05
+ },
+ {
+  "direction":"ENE",
+  "tilt":55,
+  "corrected":1012.23,
+  "as measured":1001.03
+ },
+ {
+  "direction":"ENE",
+  "tilt":60,
+  "corrected":960.6,
+  "as measured":955.09
+ },
+ {
+  "direction":"ENE",
+  "tilt":65,
+  "corrected":908.53,
+  "as measured":907.48
+ },
+ {
+  "direction":"ENE",
+  "tilt":70,
+  "corrected":856.42,
+  "as measured":858.61
+ },
+ {
+  "direction":"ENE",
+  "tilt":75,
+  "corrected":804.92,
+  "as measured":808.86
+ },
+ {
+  "direction":"ENE",
+  "tilt":80,
+  "corrected":754.66,
+  "as measured":758.61
+ },
+ {
+  "direction":"ENE",
+  "tilt":85,
+  "corrected":705.71,
+  "as measured":708.44
+ },
+ {
+  "direction":"ENE",
+  "tilt":90,
+  "corrected":658.61,
+  "as measured":659.96
+ },
+ {
+  "direction":"E",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"E",
+  "tilt":5,
+  "corrected":1397.34,
+  "as measured":1332.58
+ },
+ {
+  "direction":"E",
+  "tilt":10,
+  "corrected":1387.63,
+  "as measured":1325.03
+ },
+ {
+  "direction":"E",
+  "tilt":15,
+  "corrected":1371.22,
+  "as measured":1311.22
+ },
+ {
+  "direction":"E",
+  "tilt":20,
+  "corrected":1348.7,
+  "as measured":1291.77
+ },
+ {
+  "direction":"E",
+  "tilt":25,
+  "corrected":1320.86,
+  "as measured":1267.42
+ },
+ {
+  "direction":"E",
+  "tilt":30,
+  "corrected":1288.54,
+  "as measured":1239.02
+ },
+ {
+  "direction":"E",
+  "tilt":35,
+  "corrected":1251.97,
+  "as measured":1206.77
+ },
+ {
+  "direction":"E",
+  "tilt":40,
+  "corrected":1211.87,
+  "as measured":1171.39
+ },
+ {
+  "direction":"E",
+  "tilt":45,
+  "corrected":1168.97,
+  "as measured":1133.56
+ },
+ {
+  "direction":"E",
+  "tilt":50,
+  "corrected":1123.18,
+  "as measured":1093.18
+ },
+ {
+  "direction":"E",
+  "tilt":55,
+  "corrected":1075.1,
+  "as measured":1050.81
+ },
+ {
+  "direction":"E",
+  "tilt":60,
+  "corrected":1025.67,
+  "as measured":1007.2
+ },
+ {
+  "direction":"E",
+  "tilt":65,
+  "corrected":974.6,
+  "as measured":961.77
+ },
+ {
+  "direction":"E",
+  "tilt":70,
+  "corrected":922.42,
+  "as measured":914.99
+ },
+ {
+  "direction":"E",
+  "tilt":75,
+  "corrected":870.62,
+  "as measured":867.34
+ },
+ {
+  "direction":"E",
+  "tilt":80,
+  "corrected":818.63,
+  "as measured":818.46
+ },
+ {
+  "direction":"E",
+  "tilt":85,
+  "corrected":766.98,
+  "as measured":768.22
+ },
+ {
+  "direction":"E",
+  "tilt":90,
+  "corrected":716.77,
+  "as measured":717.85
+ },
+ {
+  "direction":"ESE",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"ESE",
+  "tilt":5,
+  "corrected":1404.27,
+  "as measured":1337.97
+ },
+ {
+  "direction":"ESE",
+  "tilt":10,
+  "corrected":1401.45,
+  "as measured":1335.76
+ },
+ {
+  "direction":"ESE",
+  "tilt":15,
+  "corrected":1391.69,
+  "as measured":1327.07
+ },
+ {
+  "direction":"ESE",
+  "tilt":20,
+  "corrected":1375.39,
+  "as measured":1312.3
+ },
+ {
+  "direction":"ESE",
+  "tilt":25,
+  "corrected":1353.13,
+  "as measured":1292.04
+ },
+ {
+  "direction":"ESE",
+  "tilt":30,
+  "corrected":1325.35,
+  "as measured":1266.71
+ },
+ {
+  "direction":"ESE",
+  "tilt":35,
+  "corrected":1292.54,
+  "as measured":1236.79
+ },
+ {
+  "direction":"ESE",
+  "tilt":40,
+  "corrected":1255.04,
+  "as measured":1202.62
+ },
+ {
+  "direction":"ESE",
+  "tilt":45,
+  "corrected":1214.01,
+  "as measured":1165.33
+ },
+ {
+  "direction":"ESE",
+  "tilt":50,
+  "corrected":1169.2,
+  "as measured":1124.66
+ },
+ {
+  "direction":"ESE",
+  "tilt":55,
+  "corrected":1121.17,
+  "as measured":1081.16
+ },
+ {
+  "direction":"ESE",
+  "tilt":60,
+  "corrected":1070.68,
+  "as measured":1035.56
+ },
+ {
+  "direction":"ESE",
+  "tilt":65,
+  "corrected":1017.73,
+  "as measured":987.82
+ },
+ {
+  "direction":"ESE",
+  "tilt":70,
+  "corrected":963.69,
+  "as measured":939.31
+ },
+ {
+  "direction":"ESE",
+  "tilt":75,
+  "corrected":908.32,
+  "as measured":889.69
+ },
+ {
+  "direction":"ESE",
+  "tilt":80,
+  "corrected":853.33,
+  "as measured":840.27
+ },
+ {
+  "direction":"ESE",
+  "tilt":85,
+  "corrected":798.51,
+  "as measured":790.62
+ },
+ {
+  "direction":"ESE",
+  "tilt":90,
+  "corrected":744.42,
+  "as measured":740.21
+ },
+ {
+  "direction":"SE",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"SE",
+  "tilt":5,
+  "corrected":1410.01,
+  "as measured":1342.18
+ },
+ {
+  "direction":"SE",
+  "tilt":10,
+  "corrected":1412.93,
+  "as measured":1344.2
+ },
+ {
+  "direction":"SE",
+  "tilt":15,
+  "corrected":1408.72,
+  "as measured":1339.57
+ },
+ {
+  "direction":"SE",
+  "tilt":20,
+  "corrected":1397.57,
+  "as measured":1328.48
+ },
+ {
+  "direction":"SE",
+  "tilt":25,
+  "corrected":1379.84,
+  "as measured":1311.3
+ },
+ {
+  "direction":"SE",
+  "tilt":30,
+  "corrected":1355.48,
+  "as measured":1287.98
+ },
+ {
+  "direction":"SE",
+  "tilt":35,
+  "corrected":1325.35,
+  "as measured":1259.38
+ },
+ {
+  "direction":"SE",
+  "tilt":40,
+  "corrected":1289.39,
+  "as measured":1225.43
+ },
+ {
+  "direction":"SE",
+  "tilt":45,
+  "corrected":1248.08,
+  "as measured":1186.61
+ },
+ {
+  "direction":"SE",
+  "tilt":50,
+  "corrected":1202.19,
+  "as measured":1143.67
+ },
+ {
+  "direction":"SE",
+  "tilt":55,
+  "corrected":1152.29,
+  "as measured":1097.19
+ },
+ {
+  "direction":"SE",
+  "tilt":60,
+  "corrected":1098.42,
+  "as measured":1047.17
+ },
+ {
+  "direction":"SE",
+  "tilt":65,
+  "corrected":1041.57,
+  "as measured":994.6
+ },
+ {
+  "direction":"SE",
+  "tilt":70,
+  "corrected":982.15,
+  "as measured":939.86
+ },
+ {
+  "direction":"SE",
+  "tilt":75,
+  "corrected":921.37,
+  "as measured":884.16
+ },
+ {
+  "direction":"SE",
+  "tilt":80,
+  "corrected":860.23,
+  "as measured":828.44
+ },
+ {
+  "direction":"SE",
+  "tilt":85,
+  "corrected":799.67,
+  "as measured":773.64
+ },
+ {
+  "direction":"SE",
+  "tilt":90,
+  "corrected":740.3,
+  "as measured":720.31
+ },
+ {
+  "direction":"SSE",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"SSE",
+  "tilt":5,
+  "corrected":1413.66,
+  "as measured":1344.57
+ },
+ {
+  "direction":"SSE",
+  "tilt":10,
+  "corrected":1420.25,
+  "as measured":1348.99
+ },
+ {
+  "direction":"SSE",
+  "tilt":15,
+  "corrected":1419.69,
+  "as measured":1346.77
+ },
+ {
+  "direction":"SSE",
+  "tilt":20,
+  "corrected":1412.0,
+  "as measured":1337.94
+ },
+ {
+  "direction":"SSE",
+  "tilt":25,
+  "corrected":1397.31,
+  "as measured":1322.64
+ },
+ {
+  "direction":"SSE",
+  "tilt":30,
+  "corrected":1375.71,
+  "as measured":1300.93
+ },
+ {
+  "direction":"SSE",
+  "tilt":35,
+  "corrected":1347.43,
+  "as measured":1273.09
+ },
+ {
+  "direction":"SSE",
+  "tilt":40,
+  "corrected":1312.68,
+  "as measured":1239.29
+ },
+ {
+  "direction":"SSE",
+  "tilt":45,
+  "corrected":1271.74,
+  "as measured":1199.83
+ },
+ {
+  "direction":"SSE",
+  "tilt":50,
+  "corrected":1224.99,
+  "as measured":1155.09
+ },
+ {
+  "direction":"SSE",
+  "tilt":55,
+  "corrected":1172.88,
+  "as measured":1105.5
+ },
+ {
+  "direction":"SSE",
+  "tilt":60,
+  "corrected":1116.02,
+  "as measured":1051.67
+ },
+ {
+  "direction":"SSE",
+  "tilt":65,
+  "corrected":1054.93,
+  "as measured":994.11
+ },
+ {
+  "direction":"SSE",
+  "tilt":70,
+  "corrected":990.24,
+  "as measured":933.44
+ },
+ {
+  "direction":"SSE",
+  "tilt":75,
+  "corrected":922.89,
+  "as measured":870.6
+ },
+ {
+  "direction":"SSE",
+  "tilt":80,
+  "corrected":854.63,
+  "as measured":807.28
+ },
+ {
+  "direction":"SSE",
+  "tilt":85,
+  "corrected":786.86,
+  "as measured":744.89
+ },
+ {
+  "direction":"SSE",
+  "tilt":90,
+  "corrected":721.14,
+  "as measured":684.95
+ },
+ {
+  "direction":"S",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"S",
+  "tilt":5,
+  "corrected":1414.66,
+  "as measured":1344.74
+ },
+ {
+  "direction":"S",
+  "tilt":10,
+  "corrected":1422.27,
+  "as measured":1349.37
+ },
+ {
+  "direction":"S",
+  "tilt":15,
+  "corrected":1422.7,
+  "as measured":1347.35
+ },
+ {
+  "direction":"S",
+  "tilt":20,
+  "corrected":1415.99,
+  "as measured":1338.72
+ },
+ {
+  "direction":"S",
+  "tilt":25,
+  "corrected":1402.16,
+  "as measured":1323.52
+ },
+ {
+  "direction":"S",
+  "tilt":30,
+  "corrected":1381.32,
+  "as measured":1301.86
+ },
+ {
+  "direction":"S",
+  "tilt":35,
+  "corrected":1353.6,
+  "as measured":1273.87
+ },
+ {
+  "direction":"S",
+  "tilt":40,
+  "corrected":1319.18,
+  "as measured":1239.75
+ },
+ {
+  "direction":"S",
+  "tilt":45,
+  "corrected":1278.29,
+  "as measured":1199.7
+ },
+ {
+  "direction":"S",
+  "tilt":50,
+  "corrected":1231.19,
+  "as measured":1154.01
+ },
+ {
+  "direction":"S",
+  "tilt":55,
+  "corrected":1178.21,
+  "as measured":1102.99
+ },
+ {
+  "direction":"S",
+  "tilt":60,
+  "corrected":1119.73,
+  "as measured":1047.03
+ },
+ {
+  "direction":"S",
+  "tilt":65,
+  "corrected":1056.22,
+  "as measured":986.6
+ },
+ {
+  "direction":"S",
+  "tilt":70,
+  "corrected":988.43,
+  "as measured":922.41
+ },
+ {
+  "direction":"S",
+  "tilt":75,
+  "corrected":917.58,
+  "as measured":855.69
+ },
+ {
+  "direction":"S",
+  "tilt":80,
+  "corrected":846.48,
+  "as measured":789.24
+ },
+ {
+  "direction":"S",
+  "tilt":85,
+  "corrected":780.43,
+  "as measured":728.33
+ },
+ {
+  "direction":"S",
+  "tilt":90,
+  "corrected":716.07,
+  "as measured":669.57
+ },
+ {
+  "direction":"SSW",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"SSW",
+  "tilt":5,
+  "corrected":1412.85,
+  "as measured":1342.67
+ },
+ {
+  "direction":"SSW",
+  "tilt":10,
+  "corrected":1418.63,
+  "as measured":1345.21
+ },
+ {
+  "direction":"SSW",
+  "tilt":15,
+  "corrected":1417.23,
+  "as measured":1341.11
+ },
+ {
+  "direction":"SSW",
+  "tilt":20,
+  "corrected":1408.75,
+  "as measured":1330.47
+ },
+ {
+  "direction":"SSW",
+  "tilt":25,
+  "corrected":1393.21,
+  "as measured":1313.32
+ },
+ {
+  "direction":"SSW",
+  "tilt":30,
+  "corrected":1370.89,
+  "as measured":1289.96
+ },
+ {
+  "direction":"SSW",
+  "tilt":35,
+  "corrected":1341.97,
+  "as measured":1260.55
+ },
+ {
+  "direction":"SSW",
+  "tilt":40,
+  "corrected":1306.6,
+  "as measured":1225.26
+ },
+ {
+  "direction":"SSW",
+  "tilt":45,
+  "corrected":1265.14,
+  "as measured":1184.46
+ },
+ {
+  "direction":"SSW",
+  "tilt":50,
+  "corrected":1217.92,
+  "as measured":1138.47
+ },
+ {
+  "direction":"SSW",
+  "tilt":55,
+  "corrected":1165.47,
+  "as measured":1087.81
+ },
+ {
+  "direction":"SSW",
+  "tilt":60,
+  "corrected":1108.27,
+  "as measured":1032.98
+ },
+ {
+  "direction":"SSW",
+  "tilt":65,
+  "corrected":1046.88,
+  "as measured":974.51
+ },
+ {
+  "direction":"SSW",
+  "tilt":70,
+  "corrected":982.35,
+  "as measured":913.46
+ },
+ {
+  "direction":"SSW",
+  "tilt":75,
+  "corrected":915.93,
+  "as measured":851.07
+ },
+ {
+  "direction":"SSW",
+  "tilt":80,
+  "corrected":848.55,
+  "as measured":788.25
+ },
+ {
+  "direction":"SSW",
+  "tilt":85,
+  "corrected":781.87,
+  "as measured":726.63
+ },
+ {
+  "direction":"SSW",
+  "tilt":90,
+  "corrected":717.58,
+  "as measured":667.89
+ },
+ {
+  "direction":"SW",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"SW",
+  "tilt":5,
+  "corrected":1408.51,
+  "as measured":1338.67
+ },
+ {
+  "direction":"SW",
+  "tilt":10,
+  "corrected":1409.91,
+  "as measured":1337.17
+ },
+ {
+  "direction":"SW",
+  "tilt":15,
+  "corrected":1404.26,
+  "as measured":1329.14
+ },
+ {
+  "direction":"SW",
+  "tilt":20,
+  "corrected":1391.66,
+  "as measured":1314.71
+ },
+ {
+  "direction":"SW",
+  "tilt":25,
+  "corrected":1372.51,
+  "as measured":1294.25
+ },
+ {
+  "direction":"SW",
+  "tilt":30,
+  "corrected":1346.97,
+  "as measured":1267.97
+ },
+ {
+  "direction":"SW",
+  "tilt":35,
+  "corrected":1315.44,
+  "as measured":1236.24
+ },
+ {
+  "direction":"SW",
+  "tilt":40,
+  "corrected":1278.3,
+  "as measured":1199.45
+ },
+ {
+  "direction":"SW",
+  "tilt":45,
+  "corrected":1236.03,
+  "as measured":1158.1
+ },
+ {
+  "direction":"SW",
+  "tilt":50,
+  "corrected":1189.34,
+  "as measured":1112.88
+ },
+ {
+  "direction":"SW",
+  "tilt":55,
+  "corrected":1138.27,
+  "as measured":1063.84
+ },
+ {
+  "direction":"SW",
+  "tilt":60,
+  "corrected":1083.95,
+  "as measured":1012.09
+ },
+ {
+  "direction":"SW",
+  "tilt":65,
+  "corrected":1027.05,
+  "as measured":958.32
+ },
+ {
+  "direction":"SW",
+  "tilt":70,
+  "corrected":968.43,
+  "as measured":903.36
+ },
+ {
+  "direction":"SW",
+  "tilt":75,
+  "corrected":908.61,
+  "as measured":847.71
+ },
+ {
+  "direction":"SW",
+  "tilt":80,
+  "corrected":848.46,
+  "as measured":792.24
+ },
+ {
+  "direction":"SW",
+  "tilt":85,
+  "corrected":788.96,
+  "as measured":737.91
+ },
+ {
+  "direction":"SW",
+  "tilt":90,
+  "corrected":731.14,
+  "as measured":685.72
+ },
+ {
+  "direction":"WSW",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"WSW",
+  "tilt":5,
+  "corrected":1402.31,
+  "as measured":1333.37
+ },
+ {
+  "direction":"WSW",
+  "tilt":10,
+  "corrected":1397.54,
+  "as measured":1326.57
+ },
+ {
+  "direction":"WSW",
+  "tilt":15,
+  "corrected":1385.88,
+  "as measured":1313.4
+ },
+ {
+  "direction":"WSW",
+  "tilt":20,
+  "corrected":1367.66,
+  "as measured":1294.18
+ },
+ {
+  "direction":"WSW",
+  "tilt":25,
+  "corrected":1343.26,
+  "as measured":1269.3
+ },
+ {
+  "direction":"WSW",
+  "tilt":30,
+  "corrected":1313.6,
+  "as measured":1239.68
+ },
+ {
+  "direction":"WSW",
+  "tilt":35,
+  "corrected":1278.95,
+  "as measured":1205.59
+ },
+ {
+  "direction":"WSW",
+  "tilt":40,
+  "corrected":1239.94,
+  "as measured":1167.66
+ },
+ {
+  "direction":"WSW",
+  "tilt":45,
+  "corrected":1196.94,
+  "as measured":1126.26
+ },
+ {
+  "direction":"WSW",
+  "tilt":50,
+  "corrected":1150.93,
+  "as measured":1082.38
+ },
+ {
+  "direction":"WSW",
+  "tilt":55,
+  "corrected":1101.6,
+  "as measured":1035.68
+ },
+ {
+  "direction":"WSW",
+  "tilt":60,
+  "corrected":1050.56,
+  "as measured":987.79
+ },
+ {
+  "direction":"WSW",
+  "tilt":65,
+  "corrected":997.69,
+  "as measured":938.55
+ },
+ {
+  "direction":"WSW",
+  "tilt":70,
+  "corrected":943.95,
+  "as measured":888.92
+ },
+ {
+  "direction":"WSW",
+  "tilt":75,
+  "corrected":889.87,
+  "as measured":839.42
+ },
+ {
+  "direction":"WSW",
+  "tilt":80,
+  "corrected":835.93,
+  "as measured":790.49
+ },
+ {
+  "direction":"WSW",
+  "tilt":85,
+  "corrected":782.65,
+  "as measured":742.65
+ },
+ {
+  "direction":"WSW",
+  "tilt":90,
+  "corrected":730.62,
+  "as measured":696.43
+ },
+ {
+  "direction":"W",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"W",
+  "tilt":5,
+  "corrected":1395.22,
+  "as measured":1327.59
+ },
+ {
+  "direction":"W",
+  "tilt":10,
+  "corrected":1383.43,
+  "as measured":1315.08
+ },
+ {
+  "direction":"W",
+  "tilt":15,
+  "corrected":1364.81,
+  "as measured":1296.23
+ },
+ {
+  "direction":"W",
+  "tilt":20,
+  "corrected":1339.97,
+  "as measured":1271.64
+ },
+ {
+  "direction":"W",
+  "tilt":25,
+  "corrected":1309.75,
+  "as measured":1242.15
+ },
+ {
+  "direction":"W",
+  "tilt":30,
+  "corrected":1274.75,
+  "as measured":1208.37
+ },
+ {
+  "direction":"W",
+  "tilt":35,
+  "corrected":1236.14,
+  "as measured":1171.47
+ },
+ {
+  "direction":"W",
+  "tilt":40,
+  "corrected":1193.82,
+  "as measured":1131.33
+ },
+ {
+  "direction":"W",
+  "tilt":45,
+  "corrected":1148.47,
+  "as measured":1088.63
+ },
+ {
+  "direction":"W",
+  "tilt":50,
+  "corrected":1101.61,
+  "as measured":1044.88
+ },
+ {
+  "direction":"W",
+  "tilt":55,
+  "corrected":1052.31,
+  "as measured":999.15
+ },
+ {
+  "direction":"W",
+  "tilt":60,
+  "corrected":1001.67,
+  "as measured":952.5
+ },
+ {
+  "direction":"W",
+  "tilt":65,
+  "corrected":951.1,
+  "as measured":906.35
+ },
+ {
+  "direction":"W",
+  "tilt":70,
+  "corrected":899.74,
+  "as measured":859.79
+ },
+ {
+  "direction":"W",
+  "tilt":75,
+  "corrected":848.97,
+  "as measured":814.2
+ },
+ {
+  "direction":"W",
+  "tilt":80,
+  "corrected":799.08,
+  "as measured":769.82
+ },
+ {
+  "direction":"W",
+  "tilt":85,
+  "corrected":749.91,
+  "as measured":726.47
+ },
+ {
+  "direction":"W",
+  "tilt":90,
+  "corrected":702.42,
+  "as measured":684.83
+ },
+ {
+  "direction":"WNW",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"WNW",
+  "tilt":5,
+  "corrected":1388.31,
+  "as measured":1322.22
+ },
+ {
+  "direction":"WNW",
+  "tilt":10,
+  "corrected":1369.66,
+  "as measured":1304.38
+ },
+ {
+  "direction":"WNW",
+  "tilt":15,
+  "corrected":1344.25,
+  "as measured":1280.25
+ },
+ {
+  "direction":"WNW",
+  "tilt":20,
+  "corrected":1312.55,
+  "as measured":1250.29
+ },
+ {
+  "direction":"WNW",
+  "tilt":25,
+  "corrected":1275.76,
+  "as measured":1215.69
+ },
+ {
+  "direction":"WNW",
+  "tilt":30,
+  "corrected":1234.55,
+  "as measured":1177.13
+ },
+ {
+  "direction":"WNW",
+  "tilt":35,
+  "corrected":1189.82,
+  "as measured":1135.49
+ },
+ {
+  "direction":"WNW",
+  "tilt":40,
+  "corrected":1142.05,
+  "as measured":1091.23
+ },
+ {
+  "direction":"WNW",
+  "tilt":45,
+  "corrected":1092.23,
+  "as measured":1045.34
+ },
+ {
+  "direction":"WNW",
+  "tilt":50,
+  "corrected":1041.23,
+  "as measured":998.66
+ },
+ {
+  "direction":"WNW",
+  "tilt":55,
+  "corrected":989.15,
+  "as measured":951.27
+ },
+ {
+  "direction":"WNW",
+  "tilt":60,
+  "corrected":936.64,
+  "as measured":903.81
+ },
+ {
+  "direction":"WNW",
+  "tilt":65,
+  "corrected":884.69,
+  "as measured":857.22
+ },
+ {
+  "direction":"WNW",
+  "tilt":70,
+  "corrected":833.95,
+  "as measured":812.14
+ },
+ {
+  "direction":"WNW",
+  "tilt":75,
+  "corrected":784.22,
+  "as measured":768.04
+ },
+ {
+  "direction":"WNW",
+  "tilt":80,
+  "corrected":736.0,
+  "as measured":725.34
+ },
+ {
+  "direction":"WNW",
+  "tilt":85,
+  "corrected":689.99,
+  "as measured":684.01
+ },
+ {
+  "direction":"WNW",
+  "tilt":90,
+  "corrected":645.77,
+  "as measured":642.99
+ },
+ {
+  "direction":"NW",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"NW",
+  "tilt":5,
+  "corrected":1382.64,
+  "as measured":1318.07
+ },
+ {
+  "direction":"NW",
+  "tilt":10,
+  "corrected":1358.33,
+  "as measured":1296.11
+ },
+ {
+  "direction":"NW",
+  "tilt":15,
+  "corrected":1327.26,
+  "as measured":1267.84
+ },
+ {
+  "direction":"NW",
+  "tilt":20,
+  "corrected":1289.77,
+  "as measured":1233.59
+ },
+ {
+  "direction":"NW",
+  "tilt":25,
+  "corrected":1246.65,
+  "as measured":1194.16
+ },
+ {
+  "direction":"NW",
+  "tilt":30,
+  "corrected":1198.64,
+  "as measured":1150.26
+ },
+ {
+  "direction":"NW",
+  "tilt":35,
+  "corrected":1146.59,
+  "as measured":1102.72
+ },
+ {
+  "direction":"NW",
+  "tilt":40,
+  "corrected":1091.68,
+  "as measured":1052.7
+ },
+ {
+  "direction":"NW",
+  "tilt":45,
+  "corrected":1034.69,
+  "as measured":1000.95
+ },
+ {
+  "direction":"NW",
+  "tilt":50,
+  "corrected":976.67,
+  "as measured":948.52
+ },
+ {
+  "direction":"NW",
+  "tilt":55,
+  "corrected":918.58,
+  "as measured":896.3
+ },
+ {
+  "direction":"NW",
+  "tilt":60,
+  "corrected":861.44,
+  "as measured":845.29
+ },
+ {
+  "direction":"NW",
+  "tilt":65,
+  "corrected":805.98,
+  "as measured":795.78
+ },
+ {
+  "direction":"NW",
+  "tilt":70,
+  "corrected":752.7,
+  "as measured":748.11
+ },
+ {
+  "direction":"NW",
+  "tilt":75,
+  "corrected":702.21,
+  "as measured":702.16
+ },
+ {
+  "direction":"NW",
+  "tilt":80,
+  "corrected":654.98,
+  "as measured":657.43
+ },
+ {
+  "direction":"NW",
+  "tilt":85,
+  "corrected":611.13,
+  "as measured":613.8
+ },
+ {
+  "direction":"NW",
+  "tilt":90,
+  "corrected":570.69,
+  "as measured":572.04
+ },
+ {
+  "direction":"NNW",
+  "tilt":0,
+  "corrected":1399.91,
+  "as measured":1333.48
+ },
+ {
+  "direction":"NNW",
+  "tilt":5,
+  "corrected":1379.05,
+  "as measured":1315.77
+ },
+ {
+  "direction":"NNW",
+  "tilt":10,
+  "corrected":1351.18,
+  "as measured":1291.54
+ },
+ {
+  "direction":"NNW",
+  "tilt":15,
+  "corrected":1316.51,
+  "as measured":1260.96
+ },
+ {
+  "direction":"NNW",
+  "tilt":20,
+  "corrected":1275.26,
+  "as measured":1224.25
+ },
+ {
+  "direction":"NNW",
+  "tilt":25,
+  "corrected":1227.8,
+  "as measured":1181.76
+ },
+ {
+  "direction":"NNW",
+  "tilt":30,
+  "corrected":1174.69,
+  "as measured":1134.01
+ },
+ {
+  "direction":"NNW",
+  "tilt":35,
+  "corrected":1116.63,
+  "as measured":1081.7
+ },
+ {
+  "direction":"NNW",
+  "tilt":40,
+  "corrected":1054.45,
+  "as measured":1025.6
+ },
+ {
+  "direction":"NNW",
+  "tilt":45,
+  "corrected":989.35,
+  "as measured":966.9
+ },
+ {
+  "direction":"NNW",
+  "tilt":50,
+  "corrected":922.69,
+  "as measured":906.92
+ },
+ {
+  "direction":"NNW",
+  "tilt":55,
+  "corrected":856.34,
+  "as measured":847.47
+ },
+ {
+  "direction":"NNW",
+  "tilt":60,
+  "corrected":792.45,
+  "as measured":789.94
+ },
+ {
+  "direction":"NNW",
+  "tilt":65,
+  "corrected":732.41,
+  "as measured":734.61
+ },
+ {
+  "direction":"NNW",
+  "tilt":70,
+  "corrected":677.59,
+  "as measured":681.97
+ },
+ {
+  "direction":"NNW",
+  "tilt":75,
+  "corrected":627.77,
+  "as measured":632.54
+ },
+ {
+  "direction":"NNW",
+  "tilt":80,
+  "corrected":582.33,
+  "as measured":586.4
+ },
+ {
+  "direction":"NNW",
+  "tilt":85,
+  "corrected":541.19,
+  "as measured":543.92
+ },
+ {
+  "direction":"NNW",
+  "tilt":90,
+  "corrected":505.02,
+  "as measured":506.37
+ }
+]

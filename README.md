@@ -192,7 +192,7 @@ All figures below are on the 10 held-out test weeks (3,296 half-hours, 981 of th
 
 ## Solar model (in progress)
 
-Run with `python run_solar.py --step N` (1-2 so far), after `run_wind.py` steps 1-4. It shares the source file, the corrected clock and the test weeks with the wind model.
+Run with `python run_solar.py --step N` (1-3 so far), after `run_wind.py` steps 1-4. It shares the source file, the corrected clock and the test weeks with the wind model.
 
 - **Step 1, load and validate (done).** `Solar Rad.` is the measured sunlight. It has no impossible values: no light in full darkness and nothing more than 20% above clear sky. The mean as measured is 4.69 kWh/m² per day over 328 full days, 67% of clear sky.
 - **A fixed object shades the sensor around midday.** On clear days the reading falls to 10–50% of normal when the sun is roughly south to south-southwest (about 185–215°) and below about 76° elevation. That is mostly 12:30–14:00, from November to mid-March; in April and May the sun passes above it. The readings are therefore too low in those months (see the report for the estimated loss).
@@ -204,7 +204,12 @@ Run with `python run_solar.py --step N` (1-2 so far), after `run_wind.py` steps 
   - *Assumed panel.* Generic 1 kW polycrystalline: -0.41% per °C, 14% other losses, 13° tilt, facing south. These are assumptions, not a real product.
   - *Result.* About 1,420 kWh per year per kW installed with the correction and 1,350 as measured (monthly means weighted by month length; August 2024 is missing and filled with the mean of July and September). Heat costs about 7.5%.
   - Beam and diffuse light are estimated from total sunlight with a standard formula (Erbs), because the station does not measure them separately.
-- Reports: `results/solar/step1_validation_report.txt`, `results/solar/step2_energy_report.txt`.
+- **Step 3, sun rose (done).** Energy for 16 panel directions and tilts from 0° to 90°, weighted to one average year.
+  - *Best fixed panel.* Facing south at about 15° tilt: 1,423 kWh per year per kW, only 1.6% more than lying flat (1,400).
+  - *Direction matters little at low tilt.* Anything from south-east to south-south-west at up to 20° is within 2% of the best. Steep panels lose much more: a vertical south wall gives about half.
+  - *Reliability.* South is best in 96% of 1,000 weekly resamples and south-south-east in the rest, with a best tilt of 10-15°. This covers the weather in this record only, not other years or the assumed panel and light-splitting formula.
+  - Figure: `results/solar/figures/step3_sun_rose.png`; data: `results/solar/sun_rose.json`.
+- Reports: `results/solar/step1_validation_report.txt`, `step2_energy_report.txt`, `step3_sun_rose_report.txt` (same folder).
 
 ## Next steps
 
