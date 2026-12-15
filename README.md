@@ -192,7 +192,7 @@ All figures below are on the 10 held-out test weeks (3,296 half-hours, 981 of th
 
 ## Solar model (in progress)
 
-Run with `python run_solar.py --step N` (1-3 so far), after `run_wind.py` steps 1-4. It shares the source file, the corrected clock and the test weeks with the wind model.
+Run with `python run_solar.py --step N` (1-4 so far), after `run_wind.py` steps 1-4. It shares the source file, the corrected clock and the test weeks with the wind model.
 
 - **Step 1, load and validate (done).** `Solar Rad.` is the measured sunlight. It has no impossible values: no light in full darkness and nothing more than 20% above clear sky. The mean as measured is 4.69 kWh/m² per day over 328 full days, 67% of clear sky.
 - **A fixed object shades the sensor around midday.** On clear days the reading falls to 10–50% of normal when the sun is roughly south to south-southwest (about 185–215°) and below about 76° elevation. That is mostly 12:30–14:00, from November to mid-March; in April and May the sun passes above it. The readings are therefore too low in those months (see the report for the estimated loss).
@@ -209,7 +209,23 @@ Run with `python run_solar.py --step N` (1-3 so far), after `run_wind.py` steps 
   - *Direction matters little at low tilt.* Anything from south-east to south-south-west at up to 20° is within 2% of the best. Steep panels lose much more: a vertical south wall gives about half.
   - *Reliability.* South is best in 96% of 1,000 weekly resamples and south-south-east in the rest, with a best tilt of 10-15°. This covers the weather in this record only, not other years or the assumed panel and light-splitting formula.
   - Figure: `results/solar/figures/step3_sun_rose.png`; data: `results/solar/sun_rose.json`.
-- Reports: `results/solar/step1_validation_report.txt`, `step2_energy_report.txt`, `step3_sun_rose_report.txt` (same folder).
+- **Step 4, forecast of the next half-hour (done).** Same test weeks, cross-validation and model types as the wind model. Only daylight is scored (1,482 test half-hours), and shadow-estimated half-hours are neither trained on nor scored.
+
+  | Model | RMSE (kWh) | R² | Within 25% * | Total energy accuracy |
+  |---|---|---|---|---|
+  | **Random forest (chosen by cross-validation)** | 0.0320 | 0.93 | 85% | 99% |
+  | SVR | 0.0315 | 0.93 | 84% | 100% |
+  | XGBoost | 0.0320 | 0.93 | 84% | 99% |
+  | LSTM | 0.0346 | 0.91 | 82% | 94% |
+  | Same cloudiness as the last half-hour | 0.0352 | 0.91 | 79% | 100% |
+  | Same energy as the last half-hour | 0.0465 | 0.84 | 62% | 99% |
+  | Average weather | 0.0614 | 0.73 | 60% | 92% |
+
+  \* Half-hours with at least 10% of rated energy.
+  - *Gain.* The random forest's RMSE is 9% lower than the "same cloudiness" baseline (90% range over the test weeks: 6-12%). R² looks high for every model because the sun's daily path is predictable, so the gain over this baseline is the fairer measure.
+  - *Inputs.* Only readings from before the forecast half-hour, plus the sun's position. The step-2 shadow estimates also use later readings, so the forecast inputs use a past-only version instead.
+  - *What it is checked against.* The energy calculated from measured sunlight for the assumed panel, not real panel output.
+- Reports: `results/solar/step1_validation_report.txt`, `step2_energy_report.txt`, `step3_sun_rose_report.txt`, `step4_forecast_report.txt` (same folder).
 
 ## Next steps
 

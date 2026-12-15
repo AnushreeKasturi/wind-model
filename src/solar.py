@@ -275,3 +275,79 @@ def bootstrap_year(e: np.ndarray, idx: pd.DatetimeIndex, n_boot: int, seed: int)
             pick = rng.choice(g, len(g))
             out[b] += wt[g].sum() * sums[pick].sum(axis=0) / rows[pick].sum()
     return out
+
+
+# ---------------------------------------------------------------- step 4
+SOLAR_SEQ = 6  # 30-min steps of history (3 h), as in the wind models
+
+
+def build_forecast_frame(d: pd.DataFrame, t: pd.DataFrame, wind: pd.DataFrame, panel: dict,
+                         step_hours: float) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Inputs for forecasting panel energy at step t from information available
+    before t. Returns (X, baselines, per-step base series).
+
+    The shadow-corrected values in solar_target were interpolated from readings
+    before AND after the shadow, so they are not used as inputs. Here a shaded
+    step carries the last unshaded cloudiness forward (past only). Nothing
+    measured at step t is used; the sun's position is known in advance."""
+    from src.models import lagged_within_block
+    b = wind["block_id"]
+    clear = panel_irradiance(d["ghi_clear"], split_diffuse(d["ghi_clear"], d), d,
+                             panel["tilt"], panel["azimuth"], panel["albedo"])
+    ec = (panel["rated_kw"] * clear / 1000 * (1 - panel["other_losses"]) * step_hours).clip(lower=0)
+    seen = (d["sun_elevation"] > 10) & ~t["estimated"]
+    ratio = (t["energy_kwh"] / ec).where(seen).clip(0, 1.3).groupby(b).ffill()
+    base = pd.DataFrame({
+        "ratio": ratio, "energy": t["energy_kwh"].where(~t["estimated"], ratio * ec), "clear_energy": ec,
+        "gust_light": (d["ghi_max"] / d["ghi_clear"]).where(seen).clip(0, 2).groupby(b).ffill(),
+        "temp_c": d["temp_c"], "humidity": d["humidity_pct"], "wind": wind["wind_speed"].groupby(b).ffill(),
+        "pressure": wind["p_station_hpa"].groupby(b).ffill(), "rain": d["rain"],
+        "elevation": d["sun_elevation"],
+    })
+    lag = lambda s, k: lagged_within_block(s, b, k)
+    X = pd.DataFrame(index=d.index)
+    for k in (1, 2, 3, 4, 6):
+        X[f"ratio_lag{k}"] = lag(base["ratio"], k)
+    last = pd.concat([lag(base["ratio"], k) for k in range(1, 7)], axis=1)
+    X["ratio_mean_3h"], X["ratio_sd_3h"] = last.mean(axis=1, skipna=False), last.std(axis=1, skipna=False)
+    X["energy_lag1"], X["energy_lag2"] = lag(base["energy"], 1), lag(base["energy"], 2)
+    for c in ("gust_light", "temp_c", "humidity", "wind", "pressure", "rain"):
+        X[f"{c}_lag1"] = lag(base[c], 1)
+    X["pressure_change_3h"] = lag(base["pressure"], 1) - lag(base["pressure"], 6)
+    now = now_inputs(d, ec)
+    X = X.join(now)
+    ref = pd.DataFrame({"Same as last half-hour": X["energy_lag1"],
+                        "Same cloudiness": X["ratio_lag1"] * ec})
+    return X, ref, base
+
+
+def now_inputs(d: pd.DataFrame, ec: pd.Series) -> pd.DataFrame:
+    az = np.radians(d["sun_azimuth"])
+    yr = 2 * np.pi * np.asarray(d.index.dayofyear) / 365.25
+    return pd.DataFrame({"clear_energy": ec, "sun_elevation": d["sun_elevation"], "sun_az_sin": np.sin(az),
+                         "sun_az_cos": np.cos(az), "year_sin": np.sin(yr), "year_cos": np.cos(yr)}, index=d.index)
+
+
+def solar_sequences(base: pd.DataFrame, rows: pd.Index) -> np.ndarray:
+    """Steps t-6..t-1 of every base series. Callers pass only rows whose lagged
+    inputs exist, which guarantees the history lies inside one block."""
+    v = base.to_numpy(dtype="float32")
+    return np.stack([v[p - SOLAR_SEQ:p] for p in base.index.get_indexer(rows)])
+
+
+def forecast_scores(p: pd.DataFrame, models: list[str], rated_kwh: float, reference: str) -> pd.DataFrame:
+    """Accuracy on daylight test steps. Shares 'within 25%' count only steps
+    with at least 10% of rated energy; below that a percentage means little."""
+    y = p["y_true"]
+    on = y >= 0.1 * rated_kwh
+    wk = p.groupby("sub_block")[["y_true", *models]].sum()
+    rmse = {m: float(np.sqrt(((p[m] - y) ** 2).mean())) for m in models}
+    return pd.DataFrame([{
+        "model": m, "RMSE_kwh": rmse[m], "MAE_kwh": (p[m] - y).abs().mean(),
+        f"RMSE_vs_{reference.replace(' ', '_')}_%": 100 * (rmse[m] / rmse[reference] - 1),
+        "r2": 1 - ((p[m] - y) ** 2).sum() / ((y - y.mean()) ** 2).sum(),
+        "within_10pct": 100 * ((p[m] - y).abs() <= 0.10 * y)[on].mean(),
+        "within_25pct": 100 * ((p[m] - y).abs() <= 0.25 * y)[on].mean(),
+        "total_energy_accuracy": 100 - abs(100 * (p[m].sum() / y.sum() - 1)),
+        "weeks_total_within_10pct": int(((wk[m] / wk["y_true"] - 1).abs() <= 0.10).sum()),
+    } for m in models]).set_index("model")

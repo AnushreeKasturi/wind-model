@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from run_wind import CONFIG, DATA, RESULTS, ROOT, SEED, set_seeds, show
+from src import models as M
 from src import solar as S
 
 # ASSUMED panel (no measured panel output exists): generic polycrystalline.
@@ -247,13 +248,134 @@ def step3() -> None:
     (RESULTS / "solar/step3_sun_rose_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+def step4() -> None:
+    """Forecast the next half-hour of panel energy; same split and CV as wind."""
+    import os
+    os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+    import joblib
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    report = []
+    d = pd.read_parquet(DATA / "clean/solar_clean.parquet")
+    t = pd.read_parquet(ROOT / "features/solar_target.parquet")
+    wind = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    split = pd.read_parquet(ROOT / "features/wind_split.parquet")
+    cap = PANEL["rated_kw"] * CONFIG["step_hours"]
+    X, ref, base = S.build_forecast_frame(d, t, wind, PANEL, CONFIG["step_hours"])
+    day = d["sun_elevation"] > 0
+    ok = X.notna().all(axis=1)
+    keep = day & ~t["estimated"] & ok
+    report.append(show("Setup", (
+        f"Target: energy of the assumed panel ({PANEL['tilt']:g} deg, south) in the next half-hour, kWh.\n"
+        "Rows: daylight only (night is always 0 and would flatter the scores); shadow-estimated half-hours are not "
+        f"trained on or scored ({int((day & t['estimated']).sum())} rows); {int((day & ~t['estimated'] & ~ok).sum())} "
+        "rows at block starts have no 3 h of history.\n"
+        "Inputs: past readings only, plus the sun's position. Shaded steps in the history carry the last unshaded "
+        "cloudiness forward, because the step-2 estimates also use later readings.\n"
+        f"{list(X.columns)}")))
+    X, ref, y, sp = X[keep], ref[keep], t["energy_kwh"][keep], split[keep]
+    tr, te = (sp["role"] == "train").to_numpy(), (sp["role"] == "test").to_numpy()
+    Xtr, ytr = X[tr], y[tr]
+    folds = M.blocked_cv_folds(sp["sub_block"][tr], sp["role"][tr], CONFIG["cv_folds"], CONFIG["buffer_steps"])
+    report.append(show("Rows", f"train {tr.sum()}, test {te.sum()} in {sp['sub_block'][te].nunique()} test weeks "
+                               "(same weeks as the wind model)"))
+
+    rmse = lambda a, b: float(np.sqrt(np.mean((np.asarray(a) - np.asarray(b)) ** 2)))
+    preds = pd.DataFrame({"y_true": y[te], "sub_block": sp["sub_block"][te]})
+    cv = []
+    ratio = lambda rows: ytr.iloc[rows].sum() / Xtr["clear_energy"].iloc[rows].sum()
+    cv.append(("Average weather", np.mean([rmse(ratio(a) * Xtr["clear_energy"].iloc[b], ytr.iloc[b]) for a, b in folds]), "-"))
+    preds["Average weather"] = ratio(np.arange(len(ytr))) * X["clear_energy"][te]
+    for name in ref:
+        cv.append((name, np.mean([rmse(ref[name][tr].iloc[b], ytr.iloc[b]) for _, b in folds]), "-"))
+        preds[name] = ref[name][te]
+    for name, est, grid in M.make_estimators(SEED):
+        model, best, score, _ = M.tune_and_fit(name, est, grid, Xtr, ytr, folds, SEED)
+        preds[name] = np.clip(model.predict(X[te]), 0, cap)
+        cv.append((name, score, str(best)))
+        joblib.dump(model, ROOT / f"models/solar_{name.lower()}.pkl")
+        print(f"  {name}: CV RMSE {score:.4f}", flush=True)
+        if name == "RandomForest":
+            imp = pd.Series(model.feature_importances_, index=X.columns).nlargest(8)
+
+    seq, now = S.solar_sequences(base, X.index), S.now_inputs(d, base["clear_energy"])[keep].to_numpy(dtype="float32")
+    yv = (y / cap).to_numpy(dtype="float32")
+    best = None
+    for units in (16, 32):
+        for lr in (1e-3, 3e-3):
+            r, ep = [], []
+            for a, b in folds:
+                sc = M.SeqScaler().fit(seq[tr][a], now[tr][a])
+                va = sc.transform(seq[tr][b], now[tr][b])
+                m, e = M.fit_lstm(*sc.transform(seq[tr][a], now[tr][a]), yv[tr][a], units, lr, 80, SEED, *va, yv[tr][b])
+                r.append(rmse(np.clip(m.predict(list(va), verbose=0).ravel(), 0, 1) * cap, ytr.iloc[b])); ep.append(e)
+            print(f"  LSTM {units}/{lr:g}: CV RMSE {np.mean(r):.4f}", flush=True)
+            if best is None or np.mean(r) < best[0]:
+                best = (np.mean(r), units, lr, int(np.median(ep)))
+    sc = M.SeqScaler().fit(seq[tr], now[tr])
+    m, _ = M.fit_lstm(*sc.transform(seq[tr], now[tr]), yv[tr], best[1], best[2], best[3], SEED)
+    m.save(ROOT / "models/solar_lstm.keras")
+    preds["LSTM"] = np.clip(m.predict(list(sc.transform(seq[te], now[te])), verbose=0).ravel(), 0, 1) * cap
+    cv.append(("LSTM", best[0], f"units {best[1]}, lr {best[2]:g}, epochs {best[3]}"))
+
+    cv = pd.DataFrame(cv, columns=["model", "cv_RMSE_kwh", "settings"]).set_index("model")
+    report.append(show("Blocked CV on training weeks", cv.round(4)))
+    chosen = cv.loc[["SVR", "RandomForest", "XGBoost", "LSTM"], "cv_RMSE_kwh"].idxmin()
+    report.append(show("Model chosen by CV (before looking at the test weeks)", chosen))
+    names = [c for c in preds.columns if c not in ("y_true", "sub_block")]
+    sc_t = S.forecast_scores(preds, names, cap, "Same cloudiness")
+    report.append(show("Test weeks, daylight steps", sc_t.round(4)))
+
+    rng = np.random.default_rng(SEED)
+    sq = pd.DataFrame({n: (preds[n] - preds["y_true"]) ** 2 for n in names}).groupby(preds["sub_block"]).agg(["sum", "size"])
+    rows = []
+    for n in names:
+        if n == "Same cloudiness":
+            continue
+        bs = []
+        for _ in range(5000):
+            k = rng.integers(0, len(sq), len(sq))
+            bs.append(100 * (np.sqrt(sq[(n, "sum")].to_numpy()[k].sum() / sq[("Same cloudiness", "sum")].to_numpy()[k].sum()) - 1))
+        rows.append({"model": n, "p05": np.percentile(bs, 5), "median": np.median(bs), "p95": np.percentile(bs, 95)})
+    report.append(show("RMSE change vs 'Same cloudiness', resampling the test weeks (%; below 0 = better)",
+                       pd.DataFrame(rows).set_index("model").round(1)))
+    k = (preds["y_true"] / X["clear_energy"][te]).where(d["sun_elevation"].reindex(preds.index) > 10)
+    sky = pd.cut(k, [-1, 0.35, 0.7, 9], labels=["overcast", "partly cloudy", "mostly clear"])
+    g = pd.DataFrame({n: (preds[n] - preds["y_true"]) ** 2 for n in names}).groupby(sky, observed=True).mean() ** 0.5
+    g.insert(0, "steps", sky.value_counts())
+    report.append(show("RMSE by actual sky (kWh, sun above 10 deg)", g.round(4)))
+    wk = preds.groupby("sub_block").sum()
+    report.append(show(f"Energy by test week, kWh: measured vs {chosen}", pd.DataFrame({
+        "start": preds.groupby("sub_block").apply(lambda q: q.index.min().date()), "measured": wk["y_true"],
+        "predicted": wk[chosen], "error_%": 100 * (wk[chosen] / wk["y_true"] - 1)}).round(2)))
+    report.append(show("Inputs the random forest uses most", imp.round(3).to_string()))
+
+    preds.to_parquet(ROOT / "features/solar_test_predictions.parquet")
+    sc_t.round(4).reset_index().to_json(RESULTS / "solar/solar_accuracy.json", orient="records", indent=1)
+    fig, ax = plt.subplots(1, 2, figsize=(12, 4.4), width_ratios=[1, 1.5])
+    ax[0].scatter(preds["y_true"], preds[chosen], s=6, alpha=0.35, color="#4C78A8")
+    ax[0].plot([0, cap], [0, cap], color="#888888", lw=1)
+    ax[0].set(xlabel="from measured sunlight (kWh per half-hour)", ylabel="predicted", title=f"{chosen}, test weeks")
+    w = preds[preds["sub_block"] == sorted(preds["sub_block"].unique())[2]]
+    w = w.reindex(pd.date_range(w.index.min(), w.index.max(), freq="30min"))
+    ax[1].plot(w.index, w["y_true"], color="#F58518", label="from measured sunlight")
+    ax[1].plot(w.index, w[chosen], color="#4C78A8", label="predicted")
+    ax[1].set(ylabel="kWh per half-hour", title="One test week (gaps: night and shaded steps)", ylim=(0, cap * 1.1))
+    ax[1].tick_params(axis="x", rotation=30); ax[1].legend(frameon=False, ncols=2, loc="upper right")
+    fig.tight_layout()
+    fig.savefig(RESULTS / "solar/figures/step4_forecast.png", dpi=130)
+    (RESULTS / "solar/step4_forecast_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 170)
-    {1: step1, 2: step2, 3: step3}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4}[args.step]()
 
 
 if __name__ == "__main__":
