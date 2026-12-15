@@ -1,0 +1,50 @@
+
+=== Same basis: kWh per year from 1 kW installed (months weighted by length; August = mean of Jul and Sep) ===
+       kwh_per_year  capacity_factor_%
+wind          235.5                2.7
+solar        1422.7               16.2
+Turbine: 10 kW @ 20 m (assumed). Panel: south, 15 deg, shadow corrected.
+
+=== By month: kWh per day per kW, and % of each source's yearly average ===
+     wind  solar  wind_%_of_average  solar_%_of_average
+Jan  0.10   4.23              15.35              108.50
+Feb  0.13   5.14              20.28              131.99
+Mar  0.10   4.88              16.14              125.33
+Apr  0.13   5.02              20.81              128.84
+May  0.46   3.99              71.00              102.36
+Jun  1.78   3.77             275.59               96.78
+Jul  2.23   3.02             346.63               77.64
+Sep  0.88   3.61             137.27               92.62
+Oct  0.07   3.24              10.41               83.26
+Nov  0.07   3.50              10.24               89.96
+Dec  0.18   3.14              28.67               80.69
+
+=== Share of each source's energy by hour of day (%) ===
+hour    0    1    2    3    4    5    6    7    8    9     10    11    12    13    14   15   16   17   18   19   20   21   22   23
+wind   3.8  4.2  3.8  3.8  3.7  3.4  3.4  3.3  4.2  5.0   5.4   5.5   5.2   5.0   4.7  4.2  4.8  4.2  3.9  3.5  3.7  4.0  3.6  3.7
+solar  0.0  0.0  0.0  0.0  0.0  0.0  0.5  2.8  6.5  9.9  12.6  14.0  14.0  13.1  11.0  8.6  5.1  1.8  0.1  0.0  0.0  0.0  0.0  0.0
+
+=== Share of energy produced at night (%) ===
+wind     42.7
+solar     0.0
+
+=== Do they move together? (-1 = perfect opposites, 0 = unrelated, +1 = together; weekly resampling) ===
+                              spearman   p05   p95
+daily totals                     -0.10 -0.25  0.07
+daily totals, season removed     -0.04 -0.15  0.06
+monthly means                    -0.23   NaN   NaN
+
+=== Wind on dull and sunny days (kWh per day per kW; almost no wind = under 0.1 kWh) ===
+                  solar  wind  wind_%_of_its_average  days_with_almost_no_wind_%
+solar                                                                           
+dullest quarter    2.54  0.79                 183.84                       37.80
+2nd                3.94  0.58                 133.58                       48.78
+3rd                4.73  0.22                  50.00                       65.85
+sunniest quarter   5.32  0.14                  32.58                       43.90
+
+=== Does the answer depend on the wind assumptions? ===
+ sensor_m  shear  wind_kwh_per_kw_year  night_share_%  Jun_to_Sep_share_%  daily_corr_with_solar
+     10.0   0.14                235.46          42.66               83.87                  -0.10
+     10.0   0.25                306.87          42.64               82.78                  -0.09
+      3.0   0.14                433.12          42.72               81.05                  -0.09
+      3.0   0.25                852.15          42.97               78.43                  -0.10

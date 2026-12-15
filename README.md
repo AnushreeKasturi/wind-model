@@ -230,6 +230,18 @@ Run with `python run_solar.py --step N` (1-5), after `run_wind.py` steps 1-4. It
   - *Before adding wind and solar.* The two exports scale to a year differently (the wind export stretches the recorded hours to 8,760; the solar one weights months by length), so both must be put on one basis first.
 - Reports: `results/solar/step1_validation_report.txt`, `step2_energy_report.txt`, `step3_sun_rose_report.txt`, `step4_forecast_report.txt`, `step5_export_report.txt` (same folder).
 
+## Combined wind + solar model (in progress)
+
+Run with `python run_combined.py --step 1`, after `run_wind.py` steps 1-4 and `run_solar.py` steps 1-2. Both sources are per 1 kW installed and on the same yearly basis. Turbine: the assumed 10 kW at 20 m, closer in scale to a campus than the 1.5 MW one. Panel: south, 15° tilt.
+
+- **Step 1, timing (done).**
+  - *Yearly energy.* 1 kW of solar gives about 1,420 kWh and 1 kW of wind about 235 kWh.
+  - *Season.* About 84% of wind energy comes in June-September (August filled in from July and September), when solar is at or below its average. From October to April there is almost no wind.
+  - *Night.* 43% of wind energy comes at night, when solar gives nothing.
+  - *Day to day.* Daily wind and solar are close to unrelated (rank correlation -0.10, 90% range -0.25 to 0.07). Wind is stronger on dull days mainly because both follow the monsoon, so it does not reliably fill in for a cloudy day.
+  - The four wind assumptions change the amount of wind (235-852 kWh), not this pattern.
+  - Report: `results/combined/step1_timing_report.txt`.
+
 ## Next steps
 
 1. Combine wind and solar to choose turbine and panel placement, using `results/wind_rose_export.json` and `results/solar/sun_rose_export.json`. Check whether monsoon wind offsets lower monsoon solar output.
