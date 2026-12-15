@@ -137,7 +137,7 @@ It also carries the site, the period, every assumption, column definitions and c
 
 ### Web calculator (`web/index.html`)
 
-Use the [live version](https://anushreekasturi.github.io/wind-model/web/), or open the file in a browser; it needs no server. Enter sensor height, site elevation, wind shear, a vane correction and a turbine (the generic 1.5 MW or 10 kW, or your own speed/power table) with its hub height. The page recomputes:
+Use the [live version](https://anushreekasturi.github.io/wind-model/web/), or open the file in a browser; it needs no server. It has three tabs: Wind, Solar, and Wind + solar. On the Wind tab, enter sensor height, site elevation, wind shear, a vane correction and a turbine (the generic 1.5 MW or 10 kW, or your own speed/power table) with its hub height. The page recomputes:
 - energy per year, capacity factor, mean hub speed and time above cut-in;
 - the energy wind rose against direction frequency;
 - the power curve over the site's hub-speed histogram;
@@ -232,7 +232,7 @@ Run with `python run_solar.py --step N` (1-5), after `run_wind.py` steps 1-4. It
 
 ## Combined wind + solar model
 
-Run with `python run_combined.py --step N` (1-3), after `run_wind.py` steps 1-4 and `run_solar.py` steps 1-2. Both sources are per 1 kW installed and on the same yearly basis. Turbine: the assumed 10 kW at 20 m, closer in scale to a campus than the 1.5 MW one. Panel: south, 15° tilt.
+Run with `python run_combined.py --step N` (1-4), after `run_wind.py` steps 1-4 and `run_solar.py` steps 1-2. Both sources are per 1 kW installed and on the same yearly basis. Turbine: the assumed 10 kW at 20 m, closer in scale to a campus than the 1.5 MW one. Panel: south, 15° tilt.
 
 - **Step 1, timing (done).**
   - *Yearly energy.* 1 kW of solar gives about 1,420 kWh and 1 kW of wind about 235 kWh.
@@ -254,6 +254,11 @@ Run with `python run_combined.py --step N` (1-3), after `run_wind.py` steps 1-4 
   - *A second turbine goes north of the first*, about 40 m (5 rotor diameters) away: 0.2% lost to wakes, against 17% for an east-west line.
   - *The vane question does not change this.* If the vane is 180° off, the wind comes from the west instead, and the same layout is still right.
   - Report: `results/combined/step3_layout_report.txt`; figure: `results/combined/figures/step3_layout.png`; data: `results/combined/layout.json`.
+
+- **Step 4, web page (done).** Refreshes the Solar and Wind + solar tabs of `web/index.html`.
+  - *Solar tab.* Panel size, direction, tilt and losses give yearly energy, the sun rose and the forecast accuracy.
+  - *Wind + solar tab.* Panels, turbine, battery and daily demand give the share of demand covered, read from a pre-calculated table. Over 63 test systems it was typically within 0.1 points of the full calculation, and 1.1 points off at worst.
+  - The page holds only summaries (monthly totals, average days and table results), not the half-hourly readings.
 
 ### Overall recommendation
 

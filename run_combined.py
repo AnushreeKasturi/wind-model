@@ -387,13 +387,101 @@ def step1() -> None:
     (RESULTS / "combined/step1_timing_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+# Grid for the web page's battery table: yearly panel and turbine energy as a
+# multiple of yearly demand, battery in days of demand, and hub / sensor wind
+# speed ratio. The page interpolates between these.
+PAGE_AXES = {
+    "k": [1.0, 1.3, 1.7],
+    "battery": [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 1, 1.5, 3],
+    "wind": [0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 2, 4],
+    "solar": [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 2, 3, 6],
+}
+
+
+def step4() -> None:
+    """Refresh the solar and combined summaries in web/index.html. Only monthly
+    totals, average daily profiles and pre-calculated battery results go into
+    the page: no half-hourly readings, because the repo and page are public."""
+    import json
+    import re
+
+    df, feat, d = load()
+    t = pd.read_parquet(ROOT / "features/solar_target.parquet").reindex(df.index)
+    w, month, block = df["w"].to_numpy(), df["month"].to_numpy(), feat["block_id"].to_numpy()
+    months = sorted(set(month.tolist()))
+    by_month = lambda x: np.stack([x[month == m].mean(axis=0) for m in months])
+
+    # Solar tab. Energy = 0.5 h x (light - tc x heat) x (1 - losses) / 1000 per kW, so the
+    # monthly means of light and heat are enough for any temperature coefficient and losses.
+    ms = feat["wind_speed"].to_numpy()
+    sun, solar = {}, {}
+    for key, g in [("1", t["ghi"]), ("0", d["ghi"])]:
+        parts = S.split_diffuse(g, d)
+        light, heat = [], []
+        for az in np.arange(16) * 22.5:
+            for tilt in range(0, 91, 5):
+                p = S.panel_irradiance(g, parts, d, tilt, az, PANEL["albedo"]).to_numpy()
+                cell = d["temp_c"].to_numpy() + p / (PANEL["faiman_u0"] + PANEL["faiman_u1"] * ms)
+                light.append(by_month(p) * 24)
+                heat.append(by_month(p * (cell - 25)) * 24)
+        sun[key] = {"light": np.stack(light, axis=1).round().astype(int).tolist(),
+                    "heat": np.stack(heat, axis=1).round().astype(int).tolist()}
+        poa = S.panel_irradiance(g, parts, d, BEST_PANEL[1], BEST_PANEL[0], PANEL["albedo"])
+        solar[key] = S.panel_energy(poa, d["temp_c"], feat["wind_speed"], PANEL, CONFIG["step_hours"])["energy_kwh"].to_numpy()
+
+    # Wind + solar tab: demand covered per month for every point of the grid.
+    prof, _ = lab_timetable()
+    slot = df["hour"].to_numpy() * 2 + (df.index - pd.Timedelta(minutes=15)).minute // 30
+    year = lambda x: float((x * w).sum())
+    unit = lambda x: x / year(x)
+    pc = TURBINES[TURBINE]["power_curve"]
+    curve = F.generic_power_curve(pc["rated_kw"], pc["v_cut_in"], pc["v_rated"], pc["v_cut_out"])
+    rho = F.density_factor(feat["rho"]).to_numpy()
+    wind = [unit(curve(ms * k * rho)) for k in PAGE_AXES["k"]]
+    loads = {"lab": unit(prof.to_numpy()[slot]), "flat": unit(np.ones(len(df)))}
+    a_w, a_s = (np.array(x, float).ravel() for x in np.meshgrid(PAGE_AXES["wind"], PAGE_AXES["solar"], indexing="ij"))
+    sun_unit = unit(solar["1"])
+    abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    cover = {}
+    for name, ld in loads.items():
+        text = []
+        for e in wind:
+            gen = sun_unit[:, None] * a_s + e[:, None] * a_w
+            for b in PAGE_AXES["battery"]:
+                met = by_month(run_battery(gen, ld, block, b / 365.25)) / by_month(ld)[:, None]
+                for v in np.clip((met.T * 4095).round(), 0, 4095).astype(int).ravel():
+                    text.append(abc[v >> 6] + abc[v & 63])
+        cover[name] = "".join(text)
+
+    seasons = {"all": months, "wet": [6, 7, 9], "dry": [10, 11, 12, 1, 2, 3, 4]}
+    day = {}
+    for s, ms_ in seasons.items():
+        on = np.isin(month, ms_)
+        prof_ = lambda x: [round(float(np.average(x[on & (slot == i)], weights=w[on & (slot == i)])) * 2000, 4) for i in range(48)]
+        day[s] = {"sun": {k: prof_(unit(v)) for k, v in solar.items()}, "wind": [prof_(e) for e in wind]}
+
+    sums = {"months": months, "sun": sun, "axes": PAGE_AXES, "cover": cover, "day": day,
+            "lab": [round(float(v), 3) for v in prof]}
+    acc = json.loads((RESULTS / "solar/solar_accuracy.json").read_text(encoding="utf-8"))
+    page = ROOT / "web/index.html"
+    html = page.read_text(encoding="utf-8")
+    for k, blob in {"sums": sums, "sacc": acc}.items():
+        txt = json.dumps(blob, separators=(",", ":"))
+        html, n = re.subn(rf'(<script id="{k}" type="application/json">).*?(</script>)',
+                          lambda m: m.group(1) + txt + m.group(2), html, flags=re.S)
+        if n != 1:
+            raise ValueError(f"web/index.html: block {k} not found")
+    page.write_text(html, encoding="utf-8")
+    show("Web page data refreshed", f"summaries only; page is {len(html) / 1024:.0f} KB")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 200)
-    {1: step1, 2: step2, 3: step3}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4}[args.step]()
 
 
 if __name__ == "__main__":
