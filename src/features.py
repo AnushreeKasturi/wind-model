@@ -110,6 +110,7 @@ def build_step_features(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     n = cfg["n_sectors"]
     out = pd.DataFrame(index=df.index)
     out["block_id"] = df["block_id"]
+    out["ts_logged"] = df["ts_date_time"]  # uncorrected clock, kept for the step-4 split
     out["wind_speed"] = df["Wind Speed"]
     out["gust_speed"] = df["Hi Speed"]
     out["wind_dir_deg"] = df["Wind Dir"]

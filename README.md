@@ -58,7 +58,11 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 
 ## Assumptions and findings so far
 
-- **Timestamps (decided).** The model uses `Date + Time` (read as `dd-mm-yyyy`), keeping the logger's interval-end label. `Datetime` is not used: it equals the *previous row's* `Date + Time` (16,011 of 16,012 rows), with day and month swapped whenever the day is 12 or less. With `Date + Time` the record is 5 contiguous blocks (2023-11-29 to 2025-02-17) covering 74.8% of the 30-min slots, below the 90% guideline. August 2024 is missing.
+- **Timestamps (decided).** The model uses `Date + Time` (read as `dd-mm-yyyy`), keeping the logger's interval-end label, with two clock faults corrected (next point). `Datetime` is not used: it equals the *previous row's* `Date + Time` (16,011 of 16,012 rows), with day and month swapped whenever the day is 12 or less. The corrected record is 5 contiguous blocks (2023-11-29 to 2025-02-17) covering 74.8% of the 30-min slots, below the 90% guideline. August 2024 is missing.
+- **Logger clock faults (corrected).** The sunlight sensor (`Solar Rad.`) showed that the station clock itself was wrong in two periods. The fixes are in `CLOCK_FIXES` in `src/validate.py`:
+  - *Logged 6 Dec 2023 – 22 Jan 2024: +8 days 11 hours.* The clock stopped during an outage and resumed where it had stopped. The size of the fix comes from the reset on 30 Jan 2024, where the sensor readings run straight through. Daylight confirms the hours, to about ±30 min; the number of days rests on that continuity.
+  - *Logged 31 Mar – 27 Oct 2024: −1 hour.* The station had a daylight-saving setting on, with European switch dates.
+  - After the fixes, the middle of the day is within about 15 minutes of solar noon (median) in every period. Before, it was up to 11 hours out. Total energy and the overall wind rose don't use the time of day, so they did not change.
 - **Directions.** The 16-point compass labels are mapped to degrees (N=0, NNE=22.5, ..., NNW=337.5). The 7 rows marked `---` (all with wind speed 0, i.e. calm) are set to NaN and flagged.
 - **Range checks** (values set to NaN, rows kept): wind speed 0-50 m/s, gust 0-75 m/s, direction 0-360, temperature 0-45 °C, pressure 700-800 mmHg. No values fell outside these ranges.
 - **Sectors (decided).** 16 sectors of 22.5°, centred on N, matching the 16-point compass labels. Other counts would distort the frequencies. The count is `CONFIG["n_sectors"]`.
@@ -88,7 +92,7 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 - The brief suggested testing on the 2024 blocks. That would hold out ~68% of the rows and nearly all the energy, and training would never see the easterly monsoon wind. So instead:
 - **Weeks.** Each of the 5 contiguous blocks is cut into calendar weeks, Monday to Sunday (49 sub-blocks). Fragments shorter than a day are merged into the previous week.
 - **Test set.** Every 5th week in time order, starting with the 3rd, is test: 10 weeks, 20.6% of rows. The choice is fixed and nothing is shuffled. The test set includes 2 monsoon weeks, which hold 61.6 of its 69.9 MWh.
-- **Buffer.** Rows within 1 day of a test week (5.4% of rows) are dropped from training.
+- **Buffer.** Rows within 1 day of a test week (5.7% of rows) are dropped from training. Weeks are cut on the logged clock, so the clock correction left the held-out rows unchanged; the buffer uses the corrected time.
 - **Tuning.** Cross-validation runs on the training weeks only: 5 folds using the same every-5th-week pattern, with the same 1-day buffer around validation weeks.
 - **Record.** Which week went to train, test or which CV fold is listed in `results/step4_split.txt`, with the role of each row in `features/wind_split.parquet`.
 
@@ -119,7 +123,7 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 - **Network.** LSTM, then dense layers, with a linear output clipped to ≥ 0.
 - **Training.** The same 5 blocked CV folds with early stopping. The final model is trained on all training weeks. Seed 42.
 - **v1 failed.** It used a relu output that died and predicted 0 for whole sectors and weeks. That was visible on CV (worse than persistence), but v1 had already been scored on the test weeks; its numbers are kept in `results/step8_lstm_v1_report.txt`. v2 changed only the output layer and was judged on CV before its test result was read.
-- **Result.** CV RMSE 21.79 kWh, between XGBoost (21.17) and persistence (23.22). On the test weeks: RMSE 24.68 kWh, about equal to persistence and worse than the tree models; total energy −7.2%. It spreads small amounts of energy into calm sectors, so its MAE is the highest of the models after Weibull.
+- **Result.** CV RMSE 21.84 kWh, between the tree models (XGBoost 21.26, random forest 21.52) and persistence (23.26). On the test weeks: RMSE 23.85 kWh, slightly better than persistence (24.60) and worse than the tree models; total energy +2.9%. It spreads small amounts of energy into calm sectors, so its MAE is the highest of the models after Weibull.
 
 ### Step 9 export
 
@@ -153,16 +157,16 @@ All figures below are on the 10 held-out test weeks (3,296 half-hours, 981 of th
 
 | Model | Right about producing or not | Within 25% | Producing half-hours within 25% | Total energy accuracy | R² |
 |---|---|---|---|---|---|
-| Random forest | 91% | 84% | 35% | 93% | 0.80 |
+| Random forest | 91% | 84% | 36% | 93% | 0.80 |
 | XGBoost | 91% | 85% | 37% | 93% | 0.79 |
-| LSTM | 77% | 75% | 28% | 93% | 0.77 |
-| SVR | 90% | 83% | 31% | 85% | 0.76 |
+| LSTM | 70% | 72% | 31% | 97% | 0.78 |
+| SVR | 91% | 84% | 31% | 86% | 0.76 |
 | Persistence (next = now) | 92% | 83% | 36% | 100%* | 0.77 |
-| Weibull baseline | 77% | 72% | 9% | 71% | 0.41 |
+| Weibull baseline | 78% | 72% | 9% | 71% | 0.41 |
 
 \*Persistence repeats the previous half-hour, so its total matches by construction, not by skill.
 
-- **The headline numbers flatter the models.** 70% of half-hours have zero energy, which is easy to predict. When the turbine actually produces, the best model is within 25% only about 35% of the time.
+- **The headline numbers flatter the models.** 70% of half-hours have zero energy, which is easy to predict. When the turbine actually produces, the best model is within 25% only about 36% of the time.
 - **Persistence does as well per half-hour.** The models add little over it, but they are much better than the Weibull climatology.
 - **Weekly totals.** The random forest's weekly total is within 20% in 5 of the 10 test weeks.
 

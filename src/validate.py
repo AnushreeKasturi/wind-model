@@ -13,6 +13,7 @@ import pandas as pd
 WIND_COLUMNS = [
     "Date", "Time", "Datetime", "Latitude", "Longitude", "Wind Speed",
     "Wind Dir", "Hi Speed", "Hi Dir", "Temp Out", "Bar", "Wind Samp",
+    "Solar Rad.",  # used here only to check the logger clock against the sun
 ]
 
 # 16-point compass rose: N=0, NNE=22.5, ..., NNW=337.5.
@@ -56,6 +57,59 @@ def parse_timestamps(df: pd.DataFrame) -> pd.DataFrame:
     out["ts_date_time"] = pd.to_datetime(parts, format="%d-%m-%Y %H:%M:%S", errors="coerce")
     out["ts_offset"] = out["ts_datetime"] - out["ts_date_time"]
     return out
+
+
+# Logger clock faults, found by comparing daylight with the sun's position.
+# (first row_id, last row_id, logged stamp of the first row, hours to add, reason)
+CLOCK_FIXES = [
+    (300, 2558, "2023-12-06 00:30", 8 * 24 + 11,
+     "clock stopped during an outage and resumed 8 d 11 h slow; reset on 30 Jan 2024"),
+    (5465, 12455, "2024-03-31 03:00", -1,
+     "daylight-saving setting (European dates), 1 h fast"),
+]
+
+
+def correct_clock(df: pd.DataFrame) -> pd.DataFrame:
+    """Add ts_corrected: Date + Time with CLOCK_FIXES applied (local standard
+    time, UTC+5:30). Rows are fixed positions in this one source file, so the
+    logged stamp at the start of each fix is checked first."""
+    out = df.copy()
+    ts = out["ts_date_time"].copy()
+    for first, last, stamp, hours, _ in CLOCK_FIXES:
+        found = out.loc[out["row_id"] == first, "ts_date_time"].iloc[0]
+        if found != pd.Timestamp(stamp):
+            raise ValueError(f"clock fix at row {first}: expected {stamp}, file has {found}")
+        ts[out["row_id"].between(first, last)] += pd.Timedelta(hours=hours)
+    out["ts_corrected"] = ts
+    if not ts.dropna().is_monotonic_increasing or ts.dropna().duplicated().any():
+        raise ValueError("corrected timestamps are not strictly increasing")
+    return out
+
+
+def clock_check(df: pd.DataFrame, ts_col: str, lon: float, tz_hours: float = 5.5) -> pd.DataFrame:
+    """Daylight midpoint minus solar noon, in hours, for each clock period.
+    Daylight runs are found in row order, so the clock itself is not trusted."""
+    d = df.dropna(subset=[ts_col]).reset_index(drop=True)
+    lit = pd.to_numeric(d["Solar Rad."], errors="coerce").gt(0)
+    run = lit.ne(lit.shift()).cumsum()
+    rows = []
+    for _, g in d[lit].groupby(run[lit]):
+        if len(g) < 18:  # under 9 h: partial day
+            continue
+        mid = g[ts_col].iloc[0] + (g[ts_col].iloc[-1] - g[ts_col].iloc[0]) / 2 - SLOT / 2
+        a = 2 * np.pi * (mid.dayofyear - 1) / 365
+        eot = 229.18 * (0.000075 + 0.001868 * np.cos(a) - 0.032077 * np.sin(a)
+                        - 0.014615 * np.cos(2 * a) - 0.040849 * np.sin(2 * a))
+        noon = 12 + (60 * tz_hours - 4 * lon - eot) / 60
+        rows.append({"row_id": g["row_id"].iloc[0],
+                     "off": (mid.hour + mid.minute / 60 - noon + 12) % 24 - 12})
+    r = pd.DataFrame(rows)
+    edges = [-1, 299, 2558, 5464, 12455, len(df) + 1]
+    names = ["29 Nov - 5 Dec 2023", "clock-stopped period", "30 Jan - 30 Mar 2024",
+             "daylight-saving period", "27 Oct 2024 onward"]
+    r["period"] = pd.cut(r["row_id"], edges, labels=names)
+    return (r.groupby("period", observed=True)["off"]
+             .agg(days="size", median_h="median", min_h="min", max_h="max").round(2))
 
 
 def offset_table(df: pd.DataFrame) -> pd.DataFrame:
@@ -117,7 +171,7 @@ def apply_checks(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     summary.append({"check": "Hi Speed < Wind Speed (flag only, values kept)",
                     "rows_flagged": int(gust_bad.sum())})
 
-    for name in ["ts_datetime", "ts_date_time"]:
+    for name in ["ts_datetime", "ts_date_time", "ts_corrected"]:
         dup = out[name].duplicated(keep=False) & out[name].notna()
         out[f"flag_dup_{name}"] = dup
         summary.append({"check": f"duplicate {name} (flag only)",

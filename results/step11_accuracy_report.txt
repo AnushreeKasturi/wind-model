@@ -2,12 +2,12 @@
 === How often the forecast is close (test: 3296 half-hours in 10 weeks; 981 with >= 5 kWh) ===
                      within_10pct_or_5kwh  within_25pct_or_10kwh  within_50pct_or_20kwh  produce_or_not_correct  producing_steps_within_25pct    r2  total_energy_accuracy  weeks_total_within_20pct
 model                                                                                                                                                                                               
-RandomForest                        72.60                  84.10                  93.75                   91.32                         35.37  0.80                  93.43                         5
-XGBoost                             72.18                  84.71                  93.93                   90.69                         36.70  0.79                  92.94                         5
-LSTM                                58.59                  75.39                  90.87                   76.70                         27.73  0.77                  92.78                         2
-SVR                                 72.57                  83.37                  93.17                   90.44                         31.09  0.76                  85.33                         4
+RandomForest                        72.75                  84.38                  93.84                   91.23                         36.29  0.80                  93.48                         5
+XGBoost                             72.82                  84.68                  93.78                   91.23                         36.90  0.79                  92.85                         5
+LSTM                                51.85                  71.60                  89.53                   70.08                         31.19  0.78                  97.11                         2
+SVR                                 72.97                  84.01                  93.36                   90.72                         31.40  0.76                  85.71                         5
 Persistence (extra)                 75.42                  82.83                  92.75                   91.93                         36.09  0.77                  99.90                        10
-Weibull baseline                    63.99                  71.78                  81.95                   77.37                          9.48  0.41                  71.41                         1
+Weibull baseline                    64.17                  71.94                  82.10                   77.55                          9.48  0.41                  71.01                         1
 
 === Energy wind rose reliability (all 49 weeks resampled 2000x; 90% range) ===
    direction  time_pct  time_p05  time_p95  energy_pct  energy_p05  energy_p95  energy_top_pct
@@ -34,7 +34,7 @@ N                    0.0                  0.0
 NNE                  0.0                  0.0
 NE                   0.1                  0.3
 ENE                  0.4                  0.3
-E                   77.9                 64.6
+E                   77.9                 64.7
 ESE                 12.5                 14.6
 SE                   0.6                  1.7
 SSE                  0.7                  1.9
