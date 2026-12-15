@@ -58,7 +58,11 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 
 ## Assumptions and findings so far
 
-- **Timestamps (decided).** The model uses `Date + Time` (read as `dd-mm-yyyy`), keeping the logger's interval-end label. `Datetime` is not used: it equals the *previous row's* `Date + Time` (16,011 of 16,012 rows), with day and month swapped whenever the day is 12 or less. With `Date + Time` the record is 5 contiguous blocks (2023-11-29 to 2025-02-17) covering 74.8% of the 30-min slots, below the 90% guideline. August 2024 is missing.
+- **Timestamps (decided).** The model uses `Date + Time` (read as `dd-mm-yyyy`), keeping the logger's interval-end label, with two clock faults corrected (next point). `Datetime` is not used: it equals the *previous row's* `Date + Time` (16,011 of 16,012 rows), with day and month swapped whenever the day is 12 or less. The corrected record is 5 contiguous blocks (2023-11-29 to 2025-02-17) covering 74.8% of the 30-min slots, below the 90% guideline. August 2024 is missing.
+- **Logger clock faults (corrected).** The sunlight sensor (`Solar Rad.`) showed that the station clock itself was wrong in two periods. The fixes are in `CLOCK_FIXES` in `src/validate.py`:
+  - *Logged 6 Dec 2023 – 22 Jan 2024: +8 days 11 hours.* The clock stopped during an outage and resumed where it had stopped. The size of the fix comes from the reset on 30 Jan 2024, where the sensor readings run straight through. Daylight confirms the hours, to about ±30 min; the number of days rests on that continuity.
+  - *Logged 31 Mar – 27 Oct 2024: −1 hour.* The station had a daylight-saving setting on, with European switch dates.
+  - After the fixes, the middle of the day is within about 15 minutes of solar noon (median) in every period. Before, it was up to 11 hours out. Total energy and the overall wind rose don't use the time of day, so they did not change.
 - **Directions.** The 16-point compass labels are mapped to degrees (N=0, NNE=22.5, ..., NNW=337.5). The 7 rows marked `---` (all with wind speed 0, i.e. calm) are set to NaN and flagged.
 - **Range checks** (values set to NaN, rows kept): wind speed 0-50 m/s, gust 0-75 m/s, direction 0-360, temperature 0-45 °C, pressure 700-800 mmHg. No values fell outside these ranges.
 - **Sectors (decided).** 16 sectors of 22.5°, centred on N, matching the 16-point compass labels. Other counts would distort the frequencies. The count is `CONFIG["n_sectors"]`.
@@ -88,7 +92,7 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 - The brief suggested testing on the 2024 blocks. That would hold out ~68% of the rows and nearly all the energy, and training would never see the easterly monsoon wind. So instead:
 - **Weeks.** Each of the 5 contiguous blocks is cut into calendar weeks, Monday to Sunday (49 sub-blocks). Fragments shorter than a day are merged into the previous week.
 - **Test set.** Every 5th week in time order, starting with the 3rd, is test: 10 weeks, 20.6% of rows. The choice is fixed and nothing is shuffled. The test set includes 2 monsoon weeks, which hold 61.6 of its 69.9 MWh.
-- **Buffer.** Rows within 1 day of a test week (5.4% of rows) are dropped from training.
+- **Buffer.** Rows within 1 day of a test week (5.7% of rows) are dropped from training. Weeks are cut on the logged clock, so the clock correction left the held-out rows unchanged; the buffer uses the corrected time.
 - **Tuning.** Cross-validation runs on the training weeks only: 5 folds using the same every-5th-week pattern, with the same 1-day buffer around validation weeks.
 - **Record.** Which week went to train, test or which CV fold is listed in `results/step4_split.txt`, with the role of each row in `features/wind_split.parquet`.
 
@@ -119,7 +123,7 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 - **Network.** LSTM, then dense layers, with a linear output clipped to ≥ 0.
 - **Training.** The same 5 blocked CV folds with early stopping. The final model is trained on all training weeks. Seed 42.
 - **v1 failed.** It used a relu output that died and predicted 0 for whole sectors and weeks. That was visible on CV (worse than persistence), but v1 had already been scored on the test weeks; its numbers are kept in `results/step8_lstm_v1_report.txt`. v2 changed only the output layer and was judged on CV before its test result was read.
-- **Result.** CV RMSE 21.79 kWh, between XGBoost (21.17) and persistence (23.22). On the test weeks: RMSE 24.68 kWh, about equal to persistence and worse than the tree models; total energy −7.2%. It spreads small amounts of energy into calm sectors, so its MAE is the highest of the models after Weibull.
+- **Result.** CV RMSE 21.84 kWh, between the tree models (XGBoost 21.26, random forest 21.52) and persistence (23.26). On the test weeks: RMSE 23.85 kWh, slightly better than persistence (24.60) and worse than the tree models; total energy +2.9%. It spreads small amounts of energy into calm sectors, so its MAE is the highest of the models after Weibull.
 
 ### Step 9 export
 
@@ -133,7 +137,7 @@ It also carries the site, the period, every assumption, column definitions and c
 
 ### Web calculator (`web/index.html`)
 
-Use the [live version](https://anushreekasturi.github.io/wind-model/web/), or open the file in a browser; it needs no server. Enter sensor height, site elevation, wind shear, a vane correction and a turbine (the generic 1.5 MW or 10 kW, or your own speed/power table) with its hub height. The page recomputes:
+Use the [live version](https://anushreekasturi.github.io/wind-model/web/), or open the file in a browser; it needs no server. It has three tabs: Wind, Solar, and Wind + solar. On the Wind tab, enter sensor height, site elevation, wind shear, a vane correction and a turbine (the generic 1.5 MW or 10 kW, or your own speed/power table) with its hub height. The page recomputes:
 - energy per year, capacity factor, mean hub speed and time above cut-in;
 - the energy wind rose against direction frequency;
 - the power curve over the site's hub-speed histogram;
@@ -153,16 +157,16 @@ All figures below are on the 10 held-out test weeks (3,296 half-hours, 981 of th
 
 | Model | Right about producing or not | Within 25% | Producing half-hours within 25% | Total energy accuracy | R² |
 |---|---|---|---|---|---|
-| Random forest | 91% | 84% | 35% | 93% | 0.80 |
+| Random forest | 91% | 84% | 36% | 93% | 0.80 |
 | XGBoost | 91% | 85% | 37% | 93% | 0.79 |
-| LSTM | 77% | 75% | 28% | 93% | 0.77 |
-| SVR | 90% | 83% | 31% | 85% | 0.76 |
+| LSTM | 70% | 72% | 31% | 97% | 0.78 |
+| SVR | 91% | 84% | 31% | 86% | 0.76 |
 | Persistence (next = now) | 92% | 83% | 36% | 100%* | 0.77 |
-| Weibull baseline | 77% | 72% | 9% | 71% | 0.41 |
+| Weibull baseline | 78% | 72% | 9% | 71% | 0.41 |
 
 \*Persistence repeats the previous half-hour, so its total matches by construction, not by skill.
 
-- **The headline numbers flatter the models.** 70% of half-hours have zero energy, which is easy to predict. When the turbine actually produces, the best model is within 25% only about 35% of the time.
+- **The headline numbers flatter the models.** 70% of half-hours have zero energy, which is easy to predict. When the turbine actually produces, the best model is within 25% only about 36% of the time.
 - **Persistence does as well per half-hour.** The models add little over it, but they are much better than the Weibull climatology.
 - **Weekly totals.** The random forest's weekly total is within 20% in 5 of the 10 test weeks.
 
@@ -186,8 +190,81 @@ All figures below are on the 10 held-out test weeks (3,296 half-hours, 981 of th
 - **Placeholder assumptions.** Every energy figure depends on the assumed sensor height, hub height, shear and power curve, and on the unverified vane alignment.
 - **Forecasts, not climatology.** The models forecast 30 min ahead from past wind. They do not give a long-term energy rose by themselves.
 
+## Solar model
+
+Run with `python run_solar.py --step N` (1-5), after `run_wind.py` steps 1-4. It shares the source file, the corrected clock and the test weeks with the wind model.
+
+- **Step 1, load and validate (done).** `Solar Rad.` is the measured sunlight. It has no impossible values: no light in full darkness and nothing more than 20% above clear sky. The mean as measured is 4.69 kWh/m² per day over 328 full days, 67% of clear sky.
+- **A fixed object shades the sensor around midday.** On clear days the reading falls to 10–50% of normal when the sun is roughly south to south-southwest (about 185–215°) and below about 76° elevation. That is mostly 12:30–14:00, from November to mid-March; in April and May the sun passes above it. The readings are therefore too low in those months (see the report for the estimated loss).
+- **Calculated columns are not used.** `GHI`, `DNI`, `DHI`, `Total Irradiance Nominal`, `Cell Temperature` and `PV Actual Power` are calculated from the corrupted `Datetime`. They show up to 1,020 W/m² of sunlight and 245 of PV power in full darkness.
+- **No measured panel output exists**, so solar energy will rest on an assumed panel, as the wind side rests on an assumed turbine.
+- **Step 2, shadow correction and panel energy (done).**
+  - *Correction.* 708 shaded half-hours are replaced by an estimate from the readings before and after them. Shaded sun positions are learned from clear days in the training weeks only. Every estimated value is marked, and the as-measured result is kept beside the corrected one.
+  - *Test of the estimate.* With the same hours hidden on 125 days without shadow, the estimate came out 2.5-4% below the measurement. The typical error is about 100 W/m² for one half-hour and 11% for a day's hidden hours.
+  - *Assumed panel.* Generic 1 kW polycrystalline: -0.41% per °C, 14% other losses, 13° tilt, facing south. These are assumptions, not a real product.
+  - *Result.* About 1,420 kWh per year per kW installed with the correction and 1,350 as measured (monthly means weighted by month length; August 2024 is missing and filled with the mean of July and September). Heat costs about 7.5%.
+  - Beam and diffuse light are estimated from total sunlight with a standard formula (Erbs), because the station does not measure them separately.
+- **Step 3, sun rose (done).** Energy for 16 panel directions and tilts from 0° to 90°, weighted to one average year.
+  - *Best fixed panel.* Facing south at about 15° tilt: 1,423 kWh per year per kW, only 1.6% more than lying flat (1,400).
+  - *Direction matters little at low tilt.* Anything from south-east to south-south-west at up to 20° is within 2% of the best. Steep panels lose much more: a vertical south wall gives about half.
+  - *Reliability.* South is best in 96% of 1,000 weekly resamples and south-south-east in the rest, with a best tilt of 10-15°. This covers the weather in this record only, not other years or the assumed panel and light-splitting formula.
+  - Figure: `results/solar/figures/step3_sun_rose.png`; data: `results/solar/sun_rose.json`.
+- **Step 4, forecast of the next half-hour (done).** Same test weeks, cross-validation and model types as the wind model. Only daylight is scored (1,482 test half-hours), and shadow-estimated half-hours are neither trained on nor scored.
+
+  | Model | RMSE (kWh) | R² | Within 25% * | Total energy accuracy |
+  |---|---|---|---|---|
+  | **Random forest (chosen by cross-validation)** | 0.0320 | 0.93 | 85% | 99% |
+  | SVR | 0.0315 | 0.93 | 84% | 100% |
+  | XGBoost | 0.0320 | 0.93 | 84% | 99% |
+  | LSTM | 0.0346 | 0.91 | 82% | 94% |
+  | Same cloudiness as the last half-hour | 0.0352 | 0.91 | 79% | 100% |
+  | Same energy as the last half-hour | 0.0465 | 0.84 | 62% | 99% |
+  | Average weather | 0.0614 | 0.73 | 60% | 92% |
+
+  \* Half-hours with at least 10% of rated energy.
+  - *Gain.* The random forest's RMSE is 9% lower than the "same cloudiness" baseline (90% range over the test weeks: 6-12%). R² looks high for every model because the sun's daily path is predictable, so the gain over this baseline is the fairer measure.
+  - *Inputs.* Only readings from before the forecast half-hour, plus the sun's position. The step-2 shadow estimates also use later readings, so the forecast inputs use a past-only version instead.
+  - *What it is checked against.* The energy calculated from measured sunlight for the assumed panel, not real panel output.
+- **Step 5, export (done).** `results/solar/sun_rose_export.json` has the same 16 sectors and layout as `results/wind_rose_export.json`.
+  - *What-if check.* South at 10-15° stays the best fixed panel in all 12 scenarios (shadow correction on or off, two sky models, 10-20% other losses). Its yearly energy ranges from 1,251 to 1,489 kWh per kW.
+  - *Before adding wind and solar.* The two exports scale to a year differently (the wind export stretches the recorded hours to 8,760; the solar one weights months by length), so both must be put on one basis first.
+- Reports: `results/solar/step1_validation_report.txt`, `step2_energy_report.txt`, `step3_sun_rose_report.txt`, `step4_forecast_report.txt`, `step5_export_report.txt` (same folder).
+
+## Combined wind + solar model
+
+Run with `python run_combined.py --step N` (1-4), after `run_wind.py` steps 1-4 and `run_solar.py` steps 1-2. Both sources are per 1 kW installed and on the same yearly basis. Turbine: the assumed 10 kW at 20 m, closer in scale to a campus than the 1.5 MW one. Panel: south, 15° tilt.
+
+- **Step 1, timing (done).**
+  - *Yearly energy.* 1 kW of solar gives about 1,420 kWh and 1 kW of wind about 235 kWh.
+  - *Season.* About 84% of wind energy comes in June-September (August filled in from July and September), when solar is at or below its average. From October to April there is almost no wind.
+  - *Night.* 43% of wind energy comes at night, when solar gives nothing.
+  - *Day to day.* Daily wind and solar are close to unrelated (rank correlation -0.10, 90% range -0.25 to 0.07). Wind is stronger on dull days mainly because both follow the monsoon, so it does not reliably fill in for a cloudy day.
+  - The four wind assumptions change the amount of wind (235-852 kWh), not this pattern.
+  - Report: `results/combined/step1_timing_report.txt`.
+- **Step 2, best mix (done).**
+  - *Demand.* The lab demand file is a fixed daily timetable repeated every day (including weekends) on the corrupted dates, not a measurement. Only its shape by time of day is used: 30.1 kWh per day, of which 18 kWh is a motor running non-stop. Constant demand is run as a check.
+  - *If wind and solar are sized to make the same yearly energy as the demand*, some wind helps: the best share of energy from wind is 30% without a battery (64% of demand covered, against 56% for solar alone) and 10% with a half-day battery (91% against 88%).
+  - *If the installed kW is fixed*, solar alone is best at every battery size with the base wind assumptions. With a half-day battery, 8.4 kW of solar alone covers as much as 7.0 kW of solar plus 4.7 kW of wind.
+  - *Reliability.* The 10% share is stable under all four wind assumptions and weekly resampling (gain 1.2-4.3 points). The fixed-kW answer is not fully stable: in the windiest scenario, wind's best share is 35% of the kW without a battery and 10% with one.
+  - *Simplifications.* 90% battery round trip, no power limit, no costs, and any turbine size allowed.
+  - Report: `results/combined/step2_mix_report.txt`.
+- **Step 3, layout (done).** Assumed sizes: 20 m tower, 8 m rotor, a 12 x 6 m panel field (about 7 kW), flat open ground.
+  - *Panels go south of the turbine.* With a 10 m gap the turbine's shadow costs practically nothing; with 5 m it costs 0.1-1.3% of the year's energy. On the north side the same 5 m gap costs 1.1-7.1%. The low figure counts only the shaded area; the high one assumes any shade stops all direct light.
+  - *Keep the east and west sides open.* 82-88% of turbine energy comes with wind from the east side.
+  - *A second turbine goes north of the first*, about 40 m (5 rotor diameters) away: 0.2% lost to wakes, against 17% for an east-west line.
+  - *The vane question does not change this.* If the vane is 180° off, the wind comes from the west instead, and the same layout is still right.
+  - Report: `results/combined/step3_layout_report.txt`; figure: `results/combined/figures/step3_layout.png`; data: `results/combined/layout.json`.
+
+- **Step 4, web page (done).** Refreshes the Solar and Wind + solar tabs of `web/index.html`.
+  - *Solar tab.* Panel size, direction, tilt and losses give yearly energy, the sun rose and the forecast accuracy.
+  - *Wind + solar tab.* Panels, turbine, battery and daily demand give the share of demand covered, read from a pre-calculated table. Over 63 test systems it was typically within 0.1 points of the full calculation, and 1.1 points off at worst.
+  - The page holds only summaries (monthly totals, average days and table results), not the half-hourly readings.
+
+### Overall recommendation
+
+Mostly solar: panels facing south at 10-15° tilt. Wind is optional and useful mainly in the monsoon: about 10% of the energy if there is a half-day battery. If a turbine is built, put the panels at least 5-10 m south of it and keep its east and west sides open. All of this rests on one station, a short record and assumed equipment, and it cannot say which location is best.
+
 ## Next steps
 
-1. Build the solar model.
-2. Combine wind and solar to choose turbine and panel placement, using `results/wind_rose_export.json` for the wind side. Check whether monsoon wind offsets lower monsoon solar output.
-3. Check the wind vane alignment at the station, and replace the assumed sensor height and turbine if real values become available.
+1. Replace the assumed layout sizes with a real site plan (buildings, trees, available ground).
+2. Check the wind vane alignment at the station, and replace the assumed sensor height and turbine if real values become available.

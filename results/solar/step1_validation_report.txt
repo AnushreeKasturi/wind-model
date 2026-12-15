@@ -1,0 +1,88 @@
+
+=== Loaded ===
+16012 half-hours, 2023-11-29 18:30:00 -> 2025-02-17 10:00:00 (corrected clock)
+
+=== Validation checks ===
+                                                            check  rows     action
+                                                          missing     0 set to NaN
+                                                         negative     0 set to NaN
+     light in full darkness (sun > 6 deg below horizon, > 5 W/m2)     0 set to NaN
+                       above the sunlight reaching the atmosphere     0 set to NaN
+more than 20% above clear sky (cloud-edge reflection is possible)     0  flag only
+                                zero while the sun is > 10 deg up     2  flag only
+                             interval maximum below interval mean     0  flag only
+                           disagrees with the Solar Energy column     0  flag only
+
+=== Are the sheet's solar columns measured or calculated? ===
+                          corr_with_sheet_GHI  corr_with_measured_daytime  max_in_full_darkness
+GHI                                     1.000                       0.512              1020.218
+DNI                                     0.859                       0.191              1020.750
+DHI                                    -0.126                      -0.149                25.519
+Total Irradiance Nominal                1.000                       0.512              1020.218
+Cell Temperature                        0.953                       0.584                53.482
+PV Actual Power                         1.000                       0.512               244.852
+
+=== Sunlight per day by month (full days only) ===
+         full_days  kwh_m2_day  clear_sky  share_of_clear_%
+ts                                                         
+2023-11          1        3.60       5.92             60.89
+2023-12         22        3.04       5.77             52.66
+2024-01         31        4.00       5.98             66.87
+2024-02         29        5.12       6.66             76.90
+2024-03         31        5.85       7.39             79.22
+2024-04         30        6.68       7.85             85.19
+2024-05         31        5.33       7.98             66.72
+2024-06         30        4.91       7.98             61.56
+2024-07         18        3.82       7.99             47.87
+2024-09          8        4.23       7.41             57.11
+2024-10         30        3.67       6.96             52.82
+2024-11         15        3.76       6.36             59.17
+2024-12          5        3.19       5.76             55.38
+2025-01         31        4.12       5.98             68.91
+2025-02         16        5.41       6.49             83.35
+
+=== Measured / clear-sky by month (95th pct near 1 = sensor reads true on clear days) ===
+         median  95th_pct
+ts                       
+2023-11    0.59      0.96
+2023-12    0.46      1.02
+2024-01    0.72      0.96
+2024-02    0.86      1.01
+2024-03    0.82      0.95
+2024-04    0.85      1.00
+2024-05    0.67      0.95
+2024-06    0.55      0.98
+2024-07    0.41      0.88
+2024-09    0.54      0.90
+2024-10    0.49      0.93
+2024-11    0.55      0.96
+2024-12    0.46      0.97
+2025-01    0.78      1.04
+2025-02    0.94      1.06
+
+=== Shadow check on 115 clear days: median measured / clear-sky by sun elevation (rows) and compass direction (columns); values far below 1 = something blocks the sun ===
+sun_azimuth    (150, 175]  (175, 185]  (185, 195]  (195, 205]  (205, 215]  (215, 225]  (225, 250]
+sun_elevation                                                                                    
+(77, 90]             0.96         NaN         NaN        0.46        0.97        0.93        0.95
+(70, 77]             0.90         NaN        0.18        0.31         NaN        0.82        0.93
+(60, 70]             1.00         NaN        0.46        0.13        0.20        0.95        0.91
+(50, 60]             1.00        0.43        0.78        0.14        0.26        0.95        0.93
+(40, 50]              NaN         NaN         NaN         NaN        0.14        0.72        0.93
+
+=== Estimated sunlight lost to the shadow on clear days (% of the unshaded total) ===
+         clear_days  lost_%
+ts                         
+2023-12           5    20.4
+2024-01          12    12.8
+2024-02          23    12.8
+2024-03          17     4.9
+2024-04          21     0.0
+2024-05           6     0.0
+2024-06           1     NaN
+2024-11           1    10.1
+2024-12           2    20.5
+2025-01          18    13.4
+2025-02          16    12.9
+
+=== Overall ===
+328 full days, mean 4.69 kWh/m2 per day (67% of clear sky); max half-hour 1109 W/m2

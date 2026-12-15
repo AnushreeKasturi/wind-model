@@ -32,7 +32,9 @@ CONFIG = {
     # --- decided (step 1/2 review) ---------------------------------------
     # Date + Time (dd-mm-yyyy). Datetime is the previous row's stamp with
     # day/month swapped for days <= 12, so it is not used.
-    "timestamp_source": "ts_date_time",
+    # The logger clock was also wrong in two periods; ts_corrected fixes them
+    # (see validate.CLOCK_FIXES).
+    "timestamp_source": "ts_corrected",
     "timestamp_label": "end",   # logger stamps the end of each 30-min interval
     # 16 sectors = native resolution of the 16-point compass labels.
     "n_sectors": 16,
@@ -90,7 +92,7 @@ def step1() -> None:
     lat, lon = raw["Latitude"].dropna().unique(), raw["Longitude"].dropna().unique()
     report.append(show("Site check", f"unique latitude {lat}, unique longitude {lon}"))
 
-    df = V.parse_timestamps(raw)
+    df = V.correct_clock(V.parse_timestamps(raw))
     (DATA / "raw").mkdir(parents=True, exist_ok=True)
     df.astype({"Date": "string", "Time": "string"}).to_parquet(DATA / "raw/wind_raw.parquet", index=False)
 
@@ -101,6 +103,12 @@ def step1() -> None:
     report.append(show("Blank rows dropped", blank[["row_id", "Date", "Time", "Datetime"]].to_string(index=False)
                        if len(blank) else "none"))
 
+    report.append(show("Clock fixes applied to Date + Time", "\n".join(
+        f"rows {a}-{b} (logged from {s}): {h:+d} h. {why}" for a, b, s, h, why in V.CLOCK_FIXES)))
+    for ts in ["ts_date_time", "ts_corrected"]:
+        report.append(show(f"Clock check with {ts}: daylight midpoint minus solar noon (h, should be ~0)",
+                           V.clock_check(df, ts, CONFIG["site"]["lon"])))
+
     df, checks = V.apply_checks(df)
     report.append(show("Validation checks (values set to NaN, rows kept)", checks.to_string(index=False)))
 
@@ -109,7 +117,7 @@ def step1() -> None:
     report.append(show(f"Flagged rows ({len(bad)})", bad.to_string(index=False) if len(bad) else "none"))
     report.append(show("Wind Samp (samples per 30-min record)", V.wind_samp_summary(df)))
 
-    for ts in ["ts_datetime", "ts_date_time"]:
+    for ts in ["ts_datetime", "ts_date_time", "ts_corrected"]:
         report.append(show(f"Monthly coverage using {ts}", V.monthly_coverage(df, ts)))
         blocks = V.find_blocks(df[ts])
         report.append(show(f"Contiguous blocks using {ts}",
@@ -119,7 +127,7 @@ def step1() -> None:
         rec = V.recovery_rate(df, ts)
         report.append(show(f"Data recovery rate using {ts}", pd.Series(rec)))
 
-    rec = V.recovery_rate(df, "ts_date_time")
+    rec = V.recovery_rate(df, "ts_corrected")
     if rec["recovery_vs_span_%"] < 90:
         report.append(show("WARNING", (
             f"Data recovery rate is {rec['recovery_vs_span_%']}% of possible 30-min slots, "
@@ -298,20 +306,26 @@ def step4() -> None:
     feat = pd.read_parquet(ROOT / "features/wind_features.parquet")
     tgt = pd.read_parquet(ROOT / "features/wind_target.parquet")
     df = feat[["block_id", "sector"]].join(tgt[["energy_kwh", "above_cut_in"]])
-    df["sub_block"] = M.weekly_sub_blocks(df.index, df["block_id"])
+    # Weeks are cut on the logged clock, as in the first version, so that the
+    # same rows stay held out after the clock correction. Buffers below use the
+    # corrected time (two logged blocks turned out to be adjacent).
+    logged = pd.DatetimeIndex(feat["ts_logged"])
+    lb = pd.Series((logged.to_series().diff() != pd.Timedelta("30min")).cumsum().to_numpy() - 1, index=logged)
+    df["sub_block"] = M.weekly_sub_blocks(logged, lb).to_numpy()
     df["role"] = M.assign_roles(df["sub_block"], CONFIG["test_every"], CONFIG["test_offset"],
                                 CONFIG["buffer_steps"])
     df["cv_fold"] = M.cv_fold_ids(df["sub_block"], df["role"], CONFIG["cv_folds"])
     df[["block_id", "sub_block", "role", "cv_fold"]].to_parquet(ROOT / "features/wind_split.parquet")
 
     report.append(show("Why this split", (
-        "The brief asked for the 2024 blocks as test. With the corrected timestamps the record has only "
-        "5 blocks, and blocks 1-3 (2024) hold ~68% of rows and nearly all the energy, so training would "
-        "never see the easterly monsoon regime. Agreed instead (user decision): cut each block into calendar "
+        "The brief asked for the 2024 blocks as test. The record has only 5 contiguous blocks, and 2024 holds "
+        "most of the rows and nearly all the energy, so training would never see the easterly monsoon "
+        "regime. Agreed instead (user decision): cut each block into calendar "
         f"weeks (Mon-Sun; fragments < 1 day merged into a neighbour), hold out every {CONFIG['test_every']}th "
         f"week in time order starting at week {CONFIG['test_offset']} (deterministic, no shuffling), and purge "
         f"{CONFIG['buffer_steps'] // 48} day(s) of rows on each side of every test week so neighbouring "
-        "half-hours do not leak across. Test rows are never used for features, tuning or model selection.")))
+        "half-hours do not leak across. Weeks are cut on the logged clock, so the held-out rows stayed the same "
+        "after the clock correction. Test rows are never used for features, tuning or model selection.")))
 
     roles = df["role"].value_counts().reindex(["train", "buffer", "test"])
     e = df.groupby("role")["energy_kwh"].sum().reindex(roles.index) / 1000
@@ -671,8 +685,8 @@ def step8() -> None:
         print(f"  {g}: CV RMSE {np.mean(fold_rmse):.2f} kWh", flush=True)
     cv = pd.DataFrame(cv_rows)
     best = cv.loc[cv["cv_RMSE_kwh"].idxmin()]
-    report.append(show("Blocked CV on training weeks (RMSE kWh; step 5 for reference: XGBoost 21.17, "
-                       "random forest 21.43, persistence 23.22, Weibull 33.44)",
+    report.append(show("Blocked CV on training weeks (RMSE kWh; the other models are in "
+                       "results/step5_cv_scores.txt)",
                        cv.assign(lr=cv["lr"].map("{:g}".format)).round(2).to_string(index=False)))
 
     sc = M.SeqScaler().fit(seq_tr, now_tr)

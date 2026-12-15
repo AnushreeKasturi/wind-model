@@ -1,7 +1,7 @@
                      MAE_kwh  RMSE_kwh  total_err_%                                                                                                 best_params  RMSE_vs_Weibull_%
 model                                                                                                                                                                             
-Weibull baseline      15.197    33.444        4.013                                                                                                           -              0.000
-Persistence (extra)    8.181    23.216        0.002                                                                                                           -            -30.582
-SVR                    8.714    22.412      -10.116                {'regressor__svr__C': 10, 'regressor__svr__epsilon': 0.05, 'regressor__svr__gamma': 'scale'}            -32.986
-RandomForest           8.284    21.431       -2.089                                                {'max_depth': 8, 'max_features': 0.5, 'min_samples_leaf': 5}            -35.921
-XGBoost                8.448    21.167       -0.735  {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 3, 'min_child_weight': 10, 'subsample': 0.8}            -36.711
+Weibull baseline      15.256    33.503        4.019                                                                                                           -              0.000
+Persistence (extra)    8.207    23.259        0.002                                                                                                           -            -30.575
+SVR                    8.728    22.426       -9.554                {'regressor__svr__C': 10, 'regressor__svr__epsilon': 0.05, 'regressor__svr__gamma': 'scale'}            -33.064
+RandomForest           8.314    21.516       -2.003                                                {'max_depth': 8, 'max_features': 0.5, 'min_samples_leaf': 5}            -35.779
+XGBoost                8.498    21.258       -0.537  {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 3, 'min_child_weight': 10, 'subsample': 0.8}            -36.550
