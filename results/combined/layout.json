@@ -1,0 +1,19 @@
+{
+  "panels": "south of the turbine, 10 m gap, facing south at 15 deg",
+  "shadow_loss_%": [
+    0.0,
+    0.0
+  ],
+  "open_sides": "east and west",
+  "if_space_is_tight": "5 m gap",
+  "more_turbines": "north of the first one, 5 rotor diameters (40 m) apart",
+  "assumed_sizes": {
+    "hub_height_m": 20.0,
+    "rotor_diameter_m": 8.0,
+    "tower_width_m": 0.4,
+    "rotor_solidity": 0.1,
+    "field_east_west_m": 12.0,
+    "field_north_south_m": 6.0
+  },
+  "note": "flat open ground; no site plan, buildings or trees known"
+}

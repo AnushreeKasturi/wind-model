@@ -1,0 +1,69 @@
+
+=== Assumed sizes (flat open ground) ===
+hub_height_m: 20
+rotor_diameter_m: 8
+tower_width_m: 0.4
+rotor_solidity: 0.1
+field_east_west_m: 12
+field_north_south_m: 6
+
+=== Yearly panel energy lost to the turbine's shadow, % (shaded area only - worst case), for a 12 x 6 m panel field on each side of the tower; gap = tower to nearest panel edge ===
+ gap_m     south     north      east      west
+     2 0.5 - 3.5 1.6 - 9.1 1.0 - 6.2 1.1 - 6.7
+     5 0.1 - 1.3 1.1 - 7.1 0.7 - 4.3 0.7 - 4.8
+    10 0.0 - 0.0 0.6 - 4.8 0.4 - 2.5 0.4 - 2.7
+    15 0.0 - 0.0 0.2 - 1.6 0.2 - 1.4 0.2 - 1.6
+    20 0.0 - 0.0 0.0 - 0.1 0.1 - 0.8 0.1 - 0.9
+    30 0.0 - 0.0 0.0 - 0.0 0.0 - 0.3 0.0 - 0.3
+    40 0.0 - 0.0 0.0 - 0.0 0.0 - 0.1 0.0 - 0.1
+
+=== Share of turbine energy by the side the wind comes from, % ===
+ sensor_m  shear  E_side (ENE, E, ESE)  W_side (WSW, W, WNW)  N_side (NNW, N, NNE)  S_side (SSE, S, SSW)
+     10.0    0.1                  87.7                   3.4                   1.5                   2.4
+     10.0    0.2                  86.6                   3.8                   1.6                   2.4
+      3.0    0.1                  84.8                   4.5                   1.9                   2.5
+      3.0    0.2                  82.1                   5.5                   2.4                   2.7
+
+=== If there are two turbines: % of the pair's energy lost to wakes, by line and spacing in rotor diameters (1D = 8 m) ===
+            pair      vane   3D   5D   8D  10D
+north-south line as logged  0.5  0.2  0.1  0.1
+north-south line  reversed  0.5  0.2  0.1  0.1
+      NE-SW line as logged  0.5  0.3  0.2  0.1
+      NE-SW line  reversed  0.5  0.3  0.2  0.1
+  east-west line as logged 25.3 17.1 10.0  7.2
+  east-west line  reversed 25.3 17.1 10.0  7.2
+      NW-SE line as logged  3.0  1.5  0.8  0.5
+      NW-SE line  reversed  3.0  1.5  0.8  0.5
+
+===    Range over the four wind assumptions ===
+                    3D          5D         8D        10D     
+                   min   max   min   max  min   max  min  max
+pair                                                         
+north-south line   0.5   0.5   0.2   0.2  0.1   0.1  0.0  0.1
+NE-SW line         0.5   0.6   0.3   0.4  0.2   0.2  0.1  0.1
+east-west line    22.1  25.3  14.7  17.1  8.5  10.0  6.1  7.2
+NW-SE line         3.0   3.3   1.5   1.6  0.7   0.9  0.5  0.6
+
+=== Smallest gap keeping the worst-case loss under 1%, m (None = not within 40 m) ===
+{'south': 6.0, 'north': 17.0}
+
+=== Suggested layout ===
+{
+ "panels": "south of the turbine, 10 m gap, facing south at 15 deg",
+ "shadow_loss_%": [
+  0.0,
+  0.0
+ ],
+ "open_sides": "east and west",
+ "if_space_is_tight": "5 m gap",
+ "more_turbines": "north of the first one, 5 rotor diameters (40 m) apart",
+ "assumed_sizes": {
+  "hub_height_m": 20.0,
+  "rotor_diameter_m": 8.0,
+  "tower_width_m": 0.4,
+  "rotor_solidity": 0.1,
+  "field_east_west_m": 12.0,
+  "field_north_south_m": 6.0
+ },
+ "note": "flat open ground; no site plan, buildings or trees known"
+}

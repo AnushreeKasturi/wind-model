@@ -15,6 +15,7 @@ import pandas as pd
 from run_solar import PANEL
 from run_wind import CONFIG, DATA, RESULTS, ROOT, SEED, SENSITIVITY, TURBINES, set_seeds, show
 from src import features as F
+from src import layout as L
 from src import solar as S
 
 TURBINE = "10 kW @ 20 m"      # ASSUMED small turbine (user decision), not a real model
@@ -201,6 +202,109 @@ def step2() -> None:
     (RESULTS / "combined/step2_mix_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+# ASSUMED sizes for the layout (user decision): no real turbine or site plan exists.
+LAYOUT = {"hub_height_m": 20.0, "rotor_diameter_m": 8.0, "tower_width_m": 0.4, "rotor_solidity": 0.10,
+          "field_east_west_m": 12.0, "field_north_south_m": 6.0}  # ground for about 7 kW of panels
+
+
+def step3() -> None:
+    """Where to put the panels around a turbine, and turbines around each other."""
+    import json
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    report = [show("Assumed sizes (flat open ground)", "\n".join(f"{k}: {v:g}" for k, v in LAYOUT.items()))]
+    df, feat, d = load()
+    t = pd.read_parquet(ROOT / "features/solar_target.parquet").reindex(df.index)
+    w = df["w"].to_numpy()
+    az, tilt = BEST_PANEL
+    total = S.panel_irradiance(t["ghi"], t[["dhi", "bhi"]], d, tilt, az, PANEL["albedo"])
+    xs = ys = np.arange(-60, 61, 1.0)
+    lo, hi = L.shadow_map(d, t["bhi"], total, w, CONFIG["site"], PANEL, tilt, az, LAYOUT, xs, ys)
+
+    ew, ns = LAYOUT["field_east_west_m"], LAYOUT["field_north_south_m"]
+    rows = []
+    for gap in [2, 5, 10, 15, 20, 30, 40]:
+        row = {"gap_m": gap}
+        for name, cx, cy in [("south", 0, -(gap + ns / 2)), ("north", 0, gap + ns / 2),
+                             ("east", gap + ew / 2, 0), ("west", -(gap + ew / 2), 0)]:
+            row[name] = f"{L.array_loss(lo, xs, ys, cx, cy, ew, ns):.1f} - {L.array_loss(hi, xs, ys, cx, cy, ew, ns):.1f}"
+        rows.append(row)
+    report.append(show(f"Yearly panel energy lost to the turbine's shadow, % (shaded area only - worst case), for a {ew:g} x {ns:g} m "
+                       "panel field on each side of the tower; gap = tower to nearest panel edge", pd.DataFrame(rows).to_string(index=False)))
+
+    pc = copy.deepcopy(TURBINES[TURBINE]["power_curve"])
+    curve = F.generic_power_curve(pc["rated_kw"], pc["v_cut_in"], pc["v_rated"], pc["v_cut_out"])
+    has = feat["sector"].notna().to_numpy()
+    sec = feat["sector"].to_numpy(dtype=float)
+    rep_, pairs = [], []
+    for s_m in SENSITIVITY["sensor_height_m"]:
+        for a in SENSITIVITY["shear_alpha"]:
+            v = (feat["wind_speed"] * F.shear_factor(s_m, LAYOUT["hub_height_m"], a) * F.density_factor(feat["rho"])).to_numpy()
+            e = curve(v)
+            share = pd.Series((e * w)[has]).groupby(sec[has]).sum().reindex(range(16), fill_value=0)
+            share = 100 * share / share.sum()
+            rep_.append({"sensor_m": s_m, "shear": round(a, 2), "E_side (ENE, E, ESE)": share[[3, 4, 5]].sum(),
+                         "W_side (WSW, W, WNW)": share[[11, 12, 13]].sum(), "N_side (NNW, N, NNE)": share[[15, 0, 1]].sum(),
+                         "S_side (SSE, S, SSW)": share[[7, 8, 9]].sum()})
+            sub = np.linspace(-9, 9, 5)  # spread each 22.5 deg sector over five directions
+            for label, b in [("north-south line", 0), ("NE-SW line", 45), ("east-west line", 90), ("NW-SE line", 135)]:
+                for flip in (0, 180):
+                    pairs.append({"sensor_m": s_m, "shear": round(a, 2), "pair": label, "vane": "as logged" if not flip else "reversed",
+                                  **{f"{n}D": np.mean([L.wake_loss(v[has], sec[has] * 22.5 + flip + o, w[has], curve, b, n,
+                                                                   LAYOUT["rotor_diameter_m"]) for o in sub]) for n in (3, 5, 8, 10)}})
+    report.append(show("Share of turbine energy by the side the wind comes from, %", pd.DataFrame(rep_).round(1).to_string(index=False)))
+    pw = pd.DataFrame(pairs)
+    base = pw[(pw["sensor_m"] == 10) & (pw["shear"] == 0.14)].drop(columns=["sensor_m", "shear"])
+    report.append(show("If there are two turbines: % of the pair's energy lost to wakes, by line and spacing in rotor diameters "
+                       f"(1D = {LAYOUT['rotor_diameter_m']:g} m)", base.round(1).to_string(index=False)))
+    rng_ = pw[pw["vane"] == "as logged"].groupby("pair", sort=False)[["3D", "5D", "8D", "10D"]].agg(["min", "max"])
+    report.append(show("   Range over the four wind assumptions", rng_.round(1)))
+
+    half = ns / 2
+    gaps = np.arange(0, 41, 1.0)
+    lim = {}
+    for side, sg in [("south", -1), ("north", 1)]:
+        worst = np.array([L.array_loss(hi, xs, ys, 0, sg * (g + half), ew, ns) for g in gaps])
+        ok = np.flatnonzero(worst < 1)
+        lim[side] = float(gaps[ok[0]]) if len(ok) else None
+    report.append(show("Smallest gap keeping the worst-case loss under 1%, m (None = not within 40 m)", lim))
+    pick = 10.0
+    cy = -(pick + half)
+    final = {"panels": f"south of the turbine, {pick:g} m gap, facing south at {tilt:g} deg",
+             "shadow_loss_%": [round(L.array_loss(lo, xs, ys, 0, cy, ew, ns), 2), round(L.array_loss(hi, xs, ys, 0, cy, ew, ns), 2)],
+             "open_sides": "east and west", "if_space_is_tight": "5 m gap", "more_turbines": "north of the first one, 5 rotor diameters (40 m) apart",
+             "assumed_sizes": LAYOUT, "note": "flat open ground; no site plan, buildings or trees known"}
+    report.append(show("Suggested layout", json.dumps(final, indent=1)))
+    (RESULTS / "combined/layout.json").write_text(json.dumps(final, indent=2), encoding="utf-8")
+
+    fig, ax = plt.subplots(1, 2, figsize=(12.5, 5.2), width_ratios=[1.15, 1])
+    lev = [0, 0.5, 1, 2, 4, 8, 16, 100]
+    from matplotlib.colors import BoundaryNorm
+    cm = ax[0].pcolormesh(xs, ys, hi, cmap="Greys", norm=BoundaryNorm(lev, 256), shading="nearest")
+    fig.colorbar(cm, ax=ax[0], label="worst-case yearly loss (%)", ticks=lev[:-1])
+    ax[0].plot(0, 0, "^", color="#4C78A8", ms=11)
+    ax[0].annotate("turbine", (0, 0), (4, 2), color="#2F5597", weight="bold",
+                   bbox={"fc": "white", "ec": "none", "pad": 1.5})
+    ax[0].add_patch(plt.Rectangle((-ew / 2, cy - half), ew, ns, fc="#F58518", ec="black", alpha=0.9))
+    ax[0].annotate("panels", (ew / 2, cy), (ew / 2 + 2, cy - 2), color="#B85C00", weight="bold")
+    ax[0].set(xlim=(-45, 45), ylim=(-45, 45), aspect="equal", xlabel="metres east of the turbine", ylabel="metres north",
+              title="Turbine shadow on the ground, whole year")
+    g = np.array([2, 5, 10, 15, 20, 30, 40])
+    for side, c, fx, fy in [("north", "#333333", 0, 1), ("east", "#4C78A8", 1, 0), ("west", "#72B7B2", -1, 0), ("south", "#F58518", 0, -1)]:
+        pos = [(fx * (q + ew / 2), fy * (q + ns / 2)) for q in g]
+        a_, b_ = ([L.array_loss(m, xs, ys, x, y, ew, ns) for x, y in pos] for m in (lo, hi))
+        ax[1].fill_between(g, a_, b_, color=c, alpha=0.2)
+        ax[1].plot(g, b_, color=c, label=f"panels {side} of turbine")
+    ax[1].set(xlabel="gap between tower and panels (m)", ylabel="yearly panel energy lost (%)", ylim=(0, None),
+              title="Loss by side (line = worst case)")
+    ax[1].legend(frameon=False)
+    fig.tight_layout()
+    fig.savefig(RESULTS / "combined/figures/step3_layout.png", dpi=130)
+    (RESULTS / "combined/step3_layout_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def step1() -> None:
     """Do wind and solar produce at different times?"""
     import matplotlib
@@ -285,11 +389,11 @@ def step1() -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 200)
-    {1: step1, 2: step2}[args.step]()
+    {1: step1, 2: step2, 3: step3}[args.step]()
 
 
 if __name__ == "__main__":

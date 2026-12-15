@@ -230,9 +230,9 @@ Run with `python run_solar.py --step N` (1-5), after `run_wind.py` steps 1-4. It
   - *Before adding wind and solar.* The two exports scale to a year differently (the wind export stretches the recorded hours to 8,760; the solar one weights months by length), so both must be put on one basis first.
 - Reports: `results/solar/step1_validation_report.txt`, `step2_energy_report.txt`, `step3_sun_rose_report.txt`, `step4_forecast_report.txt`, `step5_export_report.txt` (same folder).
 
-## Combined wind + solar model (in progress)
+## Combined wind + solar model
 
-Run with `python run_combined.py --step N` (1-2 so far), after `run_wind.py` steps 1-4 and `run_solar.py` steps 1-2. Both sources are per 1 kW installed and on the same yearly basis. Turbine: the assumed 10 kW at 20 m, closer in scale to a campus than the 1.5 MW one. Panel: south, 15° tilt.
+Run with `python run_combined.py --step N` (1-3), after `run_wind.py` steps 1-4 and `run_solar.py` steps 1-2. Both sources are per 1 kW installed and on the same yearly basis. Turbine: the assumed 10 kW at 20 m, closer in scale to a campus than the 1.5 MW one. Panel: south, 15° tilt.
 
 - **Step 1, timing (done).**
   - *Yearly energy.* 1 kW of solar gives about 1,420 kWh and 1 kW of wind about 235 kWh.
@@ -248,8 +248,18 @@ Run with `python run_combined.py --step N` (1-2 so far), after `run_wind.py` ste
   - *Reliability.* The 10% share is stable under all four wind assumptions and weekly resampling (gain 1.2-4.3 points). The fixed-kW answer is not fully stable: in the windiest scenario, wind's best share is 35% of the kW without a battery and 10% with one.
   - *Simplifications.* 90% battery round trip, no power limit, no costs, and any turbine size allowed.
   - Report: `results/combined/step2_mix_report.txt`.
+- **Step 3, layout (done).** Assumed sizes: 20 m tower, 8 m rotor, a 12 x 6 m panel field (about 7 kW), flat open ground.
+  - *Panels go south of the turbine.* With a 10 m gap the turbine's shadow costs practically nothing; with 5 m it costs 0.1-1.3% of the year's energy. On the north side the same 5 m gap costs 1.1-7.1%. The low figure counts only the shaded area; the high one assumes any shade stops all direct light.
+  - *Keep the east and west sides open.* 82-88% of turbine energy comes with wind from the east side.
+  - *A second turbine goes north of the first*, about 40 m (5 rotor diameters) away: 0.2% lost to wakes, against 17% for an east-west line.
+  - *The vane question does not change this.* If the vane is 180° off, the wind comes from the west instead, and the same layout is still right.
+  - Report: `results/combined/step3_layout_report.txt`; figure: `results/combined/figures/step3_layout.png`; data: `results/combined/layout.json`.
+
+### Overall recommendation
+
+Mostly solar: panels facing south at 10-15° tilt. Wind is optional and useful mainly in the monsoon: about 10% of the energy if there is a half-day battery. If a turbine is built, put the panels at least 5-10 m south of it and keep its east and west sides open. All of this rests on one station, a short record and assumed equipment, and it cannot say which location is best.
 
 ## Next steps
 
-1. Combine wind and solar to choose turbine and panel placement, using `results/wind_rose_export.json` and `results/solar/sun_rose_export.json`. Check whether monsoon wind offsets lower monsoon solar output.
+1. Replace the assumed layout sizes with a real site plan (buildings, trees, available ground).
 2. Check the wind vane alignment at the station, and replace the assumed sensor height and turbine if real values become available.
