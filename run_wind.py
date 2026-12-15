@@ -990,13 +990,72 @@ def step12() -> None:
     (RESULTS / "step12_mlp_von_mises_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+def step13() -> None:
+    """Is the wind vane mounted the right way round? Compared with public weather
+    data for the same hours. A check only: nothing here is used for training."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    # Download once (no key needed), both for 12.894 N, 77.6757 E, 2023-11-28 to 2025-02-18, hourly, UTC:
+    #   data/raw/era5_wind.json   archive-api.open-meteo.com/v1/archive, models=era5, wind_speed_unit=ms,
+    #                             hourly=wind_speed_10m,wind_direction_10m
+    #   data/raw/power_wind.json  power.larc.nasa.gov/api/temporal/hourly/point, community=RE, WS10M,WD10M, time-standard=UTC
+    refs = V.load_reanalysis(DATA / "raw/era5_wind.json", DATA / "raw/power_wind.json")
+    c = pd.read_parquet(DATA / "clean/wind_clean.parquet").sort_values("ts_corrected").set_index("ts_corrected")
+    speed, direction = c["Wind Speed"].astype(float), c["Wind Dir"].astype(float)
+    report = ["Reference data are model-based averages over tens of km, so they can settle a reversed vane but not a few degrees.\n"]
+    rows, months = [], {}
+    rng = np.random.default_rng(SEED)
+    for name, ref in refs.items():
+        j = V.compare_direction(speed, direction, ref)
+        turn, agree = V.mean_angle(j["turn"])
+        wk = [g["turn"].to_numpy() for _, g in j.groupby(j.index.to_period("W"))]
+        bs = [V.mean_angle(np.concatenate([wk[i] for i in rng.integers(0, len(wk), len(wk))]))[0] for _ in range(1000)]
+        rows.append({"reference": name, "hours": len(j), "within_45_as_logged_%": 100 * (j["turn"].abs() <= 45).mean(),
+                     "within_45_if_turned_180_%": 100 * (np.abs(V.wrap(j["turn"] - 180)) <= 45).mean(),
+                     "best_turn_deg": turn, "p05": np.percentile(bs, 5), "p95": np.percentile(bs, 95), "agreement_0_to_1": agree,
+                     "speed_correlation": j["st_speed"].corr(j["ref_speed"])})
+        g = j.groupby(j.index.to_period("M"))
+        months[name] = pd.DataFrame({"hours": g.size(), "logged": g["st_dir"].apply(lambda q: V.mean_angle(q)[0]),
+                                     "reference": g["ref_dir"].apply(lambda q: V.mean_angle(q)[0]),
+                                     "turn_needed": g["turn"].apply(lambda q: V.mean_angle(q)[0]),
+                                     "agreement": g["turn"].apply(lambda q: V.mean_angle(q)[1])})
+        strong = j[(j["st_speed"] > 3) & (j["ref_speed"] > 3)]
+        rows[-1]["best_turn_strong_wind"] = V.mean_angle(strong["turn"])[0]
+    report.append(show("Logged wind direction against public weather data (hours with both above 1 m/s)", pd.DataFrame(rows).round(2).set_index("reference").T.to_string()))
+    for name, m in months.items():
+        report.append(show(f"By month, {name}: mean directions (deg) and the turn needed", m.round(2)))
+    a = refs["ERA5"].join(refs["NASA POWER"], rsuffix="_n").dropna()
+    a = a[(a["speed"] > 1) & (a["speed_n"] > 1)]
+    report.append(show("The two references against each other", f"mean difference {V.wrap(V.mean_angle(a['dir_n'] - a['dir'])[0]):.0f} deg, "
+                       f"within 45 deg {100 * (np.abs(V.wrap(a['dir_n'] - a['dir'])) <= 45).mean():.0f}% of hours"))
+    j = V.compare_direction(speed, direction, refs["ERA5"])
+    fig, ax = plt.subplots(1, 2, figsize=(12, 4.4))
+    ax[0].hist(j["turn"] % 360, bins=np.arange(0, 361, 10), color="#4C78A8")
+    ax[0].axvline(180, color="#F58518", lw=2, label="vane exactly backwards")
+    ax[0].set(xlabel="turn needed to match ERA5 (deg)", ylabel="hours", title="0 would mean the vane is right", xticks=range(0, 361, 45))
+    ax[0].legend(frameon=False)
+    m = months["ERA5"]
+    x = np.arange(len(m))
+    ax[1].plot(x, m["logged"], "o", color="#F58518", label="as logged")
+    ax[1].plot(x, (m["logged"] + 180) % 360, "o", color="#4C78A8", label="turned 180 deg")
+    ax[1].plot(x, m["reference"], "_", color="black", ms=16, mew=2, label="ERA5")
+    ax[1].set_xticks(x, [str(i) for i in m.index], rotation=60)
+    ax[1].set_yticks([0, 90, 180, 270, 360], ["N", "E", "S", "W", "N"])
+    ax[1].set(title="Mean wind direction by month", ylim=(-5, 365)); ax[1].legend(frameon=False, loc="upper center", ncols=3, bbox_to_anchor=(0.5, -0.28))
+    fig.tight_layout()
+    fig.savefig(RESULTS / "figures/step13_vane_check.png", dpi=130)
+    (RESULTS / "step13_vane_check_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=list(range(1, 13)))
+    p.add_argument("--step", type=int, required=True, choices=list(range(1, 14)))
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: step10, 11: step11, 12: step12}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: step10, 11: step11, 12: step12, 13: step13}[args.step]()
 
 
 if __name__ == "__main__":
