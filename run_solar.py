@@ -45,11 +45,10 @@ def step1() -> None:
     q.columns = ["median", "95th_pct"]
     report.append(show("Measured / clear-sky by month (95th pct near 1 = sensor reads true on clear days)", q))
 
-    b = pd.cut(d["sun_azimuth"], np.arange(45, 316, 30))
-    el = pd.cut(d["sun_elevation"], [10, 20, 30, 45, 90])
-    shade = d["clear_index"].groupby([el, b], observed=True).quantile(0.9).unstack().round(2)
-    report.append(show("Shading check: 90th pct of measured / clear-sky by sun elevation (rows) and compass "
-                       "direction (columns); low cells = something blocks the sun", shade))
+    grid, lost, n = S.shadow_check(d)
+    report.append(show(f"Shadow check on {n} clear days: median measured / clear-sky by sun elevation (rows) and "
+                       "compass direction (columns); values far below 1 = something blocks the sun", grid))
+    report.append(show("Estimated sunlight lost to the shadow on clear days (% of the unshaded total)", lost))
 
     out = DATA / "clean/solar_clean.parquet"
     d.to_parquet(out)

@@ -112,3 +112,26 @@ def daily(d: pd.DataFrame) -> pd.DataFrame:
     t = pd.DataFrame({"rows": g["ghi"].count(), "kwh_m2": g["ghi"].sum() * 0.5 / 1000,
                       "clear_kwh_m2": g["ghi_clear"].sum() * 0.5 / 1000})
     return t[t["rows"] == 48]
+
+
+def shadow_check(d: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, int]:
+    """Look for a fixed object shading the sensor, using clear days only (high
+    clear index both at 10:00-11:30 and 14:30-16:00, so the middle of the day is free
+    to differ). Returns (median measured / clear-sky by sun position, share of
+    clear-day sunlight lost by month, number of clear days)."""
+    t = d[["ghi", "ghi_clear", "clear_index", "sun_azimuth", "sun_elevation"]].copy()
+    mid = t.index - pd.Timedelta(minutes=15)
+    t["hh"], t["date"] = mid.hour + (mid.minute >= 30) * 0.5, mid.normalize()
+    p = t.pivot_table(index="date", columns="hh", values="clear_index")
+    ok = (p[[10, 10.5, 11]].min(axis=1) > 0.85) & (p[[14.5, 15, 15.5]].min(axis=1) > 0.75)
+    t = t[t["date"].isin(p.index[ok])]
+    grid = (t.groupby([pd.cut(t["sun_elevation"], [40, 50, 60, 70, 77, 90]),
+                       pd.cut(t["sun_azimuth"], [150, 175, 185, 195, 205, 215, 225, 250])], observed=True)
+            ["clear_index"].median().unstack().round(2).iloc[::-1])
+    low = (t["clear_index"] < 0.7) & t["hh"].between(11.5, 14.5)
+    filled = t["clear_index"].mask(low).groupby(t["date"]).transform(lambda v: v.interpolate())
+    lost = ((filled - t["clear_index"]) * t["ghi_clear"]).where(low, 0)
+    m = t.index.to_period("M")
+    g = pd.DataFrame({"clear_days": t.groupby(m)["date"].nunique(),
+                      "lost_%": 100 * lost.groupby(m).sum() / (t["ghi"] + lost).groupby(m).sum()}).round(1)
+    return grid, g, int(ok.sum())
