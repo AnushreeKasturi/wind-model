@@ -51,6 +51,156 @@ def load() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     return df, feat.reindex(df.index), d.reindex(df.index)
 
 
+def lab_timetable() -> tuple[pd.Series, pd.DataFrame]:
+    """The lab demand file holds one daily timetable repeated every day, on the
+    corrupted dates, so only its shape by time of day is used: median total
+    demand (kW) per half-hour of the day. Also returns evidence per half-hour."""
+    r = pd.read_csv(DATA / "raw/lab_demand.csv", parse_dates=["Datetime"])
+    slot = r["Datetime"].dt.hour * 2 + r["Datetime"].dt.minute // 30
+    day = r.groupby([slot, r["Datetime"].dt.dayofweek])["TotalDemand_kW"].median().unstack()
+    g = r.groupby(slot)["TotalDemand_kW"]
+    return g.median(), pd.DataFrame({"median_kw": g.median(), "p05": g.quantile(0.05), "p95": g.quantile(0.95),
+                                     "spread_of_weekday_medians": day.max(axis=1) - day.min(axis=1)})
+
+
+def run_battery(gen: np.ndarray, load: np.ndarray, block: np.ndarray, size: float, eff: float = 0.9) -> np.ndarray:
+    """Demand met per half-hour (kWh). Columns of gen are separate systems. The
+    battery starts each recorded block half full; eff is the round trip, taken
+    on charging. No limit on charge or discharge power."""
+    out = np.minimum(gen, load[:, None])
+    if size <= 0:
+        return out
+    soc = np.full(gen.shape[1], size / 2)
+    for i in range(len(gen)):
+        if i and block[i] != block[i - 1]:
+            soc[:] = size / 2
+        extra = gen[i] - load[i]
+        soc = np.minimum(soc + np.maximum(extra, 0) * eff, size)
+        use = np.minimum(soc, np.maximum(-extra, 0))
+        soc -= use
+        out[i] += use
+    return out
+
+
+SHARES = np.arange(0, 101, 5) / 100
+BATTERY_DAYS = [0, 0.25, 0.5, 1.0]  # battery size in days of average demand
+
+
+def step2() -> None:
+    """Which wind / solar mix covers most of the demand?"""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    report = []
+    df, feat, _ = load()
+    w, block = df["w"].to_numpy(), feat["block_id"].to_numpy()
+    prof, ev = lab_timetable()
+    slot = df["hour"].to_numpy() * 2 + (df.index - pd.Timedelta(minutes=15)).minute // 30
+    lab = prof.to_numpy()[slot] * CONFIG["step_hours"]
+    flat = np.full(len(df), (lab * w).sum() / w.sum())
+    yearly = float((lab * w).sum())
+    ev.index = [f"{i // 2:02d}:{30 * (i % 2):02d}" for i in ev.index]
+    report.append(show("Lab demand by time of day, kW (same every day of the week: a timetable, not a measurement)",
+                       ev.iloc[[0, 14, 16, 20, 22, 23, 30, 31, 36, 38, 46]].round(3)))
+    report.append(show("Demand used", f"{yearly:.0f} kWh per year, {yearly / 365.25:.1f} kWh per day, average "
+                                      f"{yearly / 8766:.2f} kW (0.75 kW of it a motor running non-stop)"))
+
+    unit = {k: df[k].to_numpy() / (df[k] * w).sum() * yearly for k in ("wind", "solar")}  # each = a year's demand
+    per_kw = {k: float((df[k] * w).sum()) for k in ("wind", "solar")}
+    pct = lambda served, load_: 100 * (served * w[:, None]).sum(axis=0) / (load_ * w).sum()
+    mixes = lambda u, scale=1.0: scale * (u["wind"][:, None] * SHARES + u["solar"][:, None] * (1 - SHARES))
+    cover = {}
+    for name, ld in [("lab timetable", lab), ("constant", flat)]:
+        cover[name] = pd.DataFrame({b: pct(run_battery(mixes(unit), ld, block, b * yearly / 365.25), ld)
+                                    for b in BATTERY_DAYS}, index=(100 * SHARES).astype(int))
+        report.append(show(f"A. Equal yearly energy (generation = demand), {name}: % of demand covered, by wind's share of "
+                           "the energy (rows) and battery size in days of demand (columns)", cover[name].iloc[::2].round(1)))
+        report.append(show(f"   Best wind share of energy, % ({name})", cover[name].idxmax()))
+
+    kw = yearly / per_kw["solar"]
+    per = {k: df[k].to_numpy() for k in ("wind", "solar")}
+    eq = pd.DataFrame({b: pct(run_battery(mixes(per, kw), lab, block, b * yearly / 365.25), lab) for b in BATTERY_DAYS},
+                      index=(100 * SHARES).astype(int))
+    report.append(show(f"B. Equal installed power ({kw:.1f} kW in total), lab timetable: % of demand covered, by wind's share "
+                       "of the installed kW", eq.iloc[::2].round(1)))
+    report.append(show("   Best wind share of installed kW, %", eq.idxmax()))
+
+    rows = []
+    for s_m in SENSITIVITY["sensor_height_m"]:
+        for a in SENSITIVITY["shear_alpha"]:
+            e = wind_per_kw(feat, s_m, a).to_numpy()
+            u = {"wind": e / (e * w).sum() * yearly, "solar": unit["solar"]}
+            for b in (0, 0.5):
+                ca = pd.Series(pct(run_battery(mixes(u), lab, block, b * yearly / 365.25), lab), index=(100 * SHARES).astype(int))
+                cb = pd.Series(pct(run_battery(mixes({"wind": e, "solar": per["solar"]}, kw), lab, block, b * yearly / 365.25), lab),
+                               index=ca.index)
+                rows.append({"sensor_m": s_m, "shear": round(a, 2), "battery_days": b, "wind_kwh_per_kw": (e * w).sum(),
+                             "A_best_energy_share_%": ca.idxmax(), "A_gain_vs_all_solar_pts": ca.max() - ca[0],
+                             "B_best_kw_share_%": cb.idxmax(), "B_gain_vs_all_solar_pts": cb.max() - cb[0]})
+    report.append(show("Does the best mix depend on the wind assumptions? (lab timetable)",
+                       pd.DataFrame(rows).round(1).to_string(index=False)))
+
+    # reliability of the best share: resample weeks inside each calendar month
+    rng = np.random.default_rng(SEED)
+    key, names = pd.factorize(df["week"] + "|" + df["month"].astype(str))
+    mon = np.array([int(n.split("|")[1]) for n in names])
+    boot = []
+    for b in (0, 0.5):
+        srv = run_battery(mixes(unit), lab, block, b * yearly / 365.25)
+        sums = np.stack([srv[key == k].sum(axis=0) for k in range(len(names))])
+        n = np.bincount(key)
+        wt = np.array([w[key == k].sum() for k in range(len(names))])
+        best, gain = [], []
+        for _ in range(1000):
+            tot = np.zeros(len(SHARES))
+            for m in np.unique(mon):
+                g = np.flatnonzero(mon == m)
+                pick = rng.choice(g, len(g))
+                tot += wt[g].sum() * sums[pick].sum(axis=0) / n[pick].sum()
+            best.append(100 * SHARES[tot.argmax()]); gain.append(100 * (tot.max() - tot[0]) / yearly)
+        boot.append({"battery_days": b, "best_share_p05": np.percentile(best, 5), "p50": np.median(best),
+                     "p95": np.percentile(best, 95), "gain_pts_p05": np.percentile(gain, 5), "gain_pts_p95": np.percentile(gain, 95)})
+    report.append(show("Best wind share of energy under weekly resampling (case A, lab timetable)",
+                       pd.DataFrame(boot).round(1).to_string(index=False)))
+
+    top = int(cover["lab timetable"][0.5].idxmax())
+    cols = [0, list((100 * SHARES).round().astype(int)).index(top)]
+    srv = run_battery(mixes(unit)[:, cols], lab, block, 0.5 * yearly / 365.25)
+    mt = pd.DataFrame(srv, index=df.index).groupby(df["month"]).sum().div(pd.Series(lab, index=df.index).groupby(df["month"]).sum(), axis=0) * 100
+    mt.columns, mt.index = ["all solar", f"{top}% wind"], [MONTHS[i - 1] for i in mt.index]
+    report.append(show("Demand covered by month with a half-day battery, % (case A)", mt.round(1)))
+
+    sizes = pd.DataFrame([{"wind_energy_share_%": s, "solar_kw": yearly * (1 - s / 100) / per_kw["solar"],
+                           "wind_kw": yearly * s / 100 / per_kw["wind"]} for s in sorted({0, 10, 20, top})])
+    report.append(show("What those mixes mean in installed kW for the lab (case A)", sizes.round(1).to_string(index=False)))
+
+    grid = np.arange(kw, 4 * kw, 0.1)
+    rows = []
+    for b in BATTERY_DAYS:
+        t = cover["lab timetable"][b]
+        share = int(t.idxmax())
+        c = pct(run_battery(per["solar"][:, None] * grid, lab, block, b * yearly / 365.25), lab)
+        hit = np.flatnonzero(c >= t.max())
+        rows.append({"battery_days": b, "best_mix_%wind": share, "covered_%": t.max(),
+                     "mix_solar_kw": kw * (1 - share / 100), "mix_wind_kw": yearly * share / 100 / per_kw["wind"],
+                     "solar_only_kw_for_same_cover": grid[hit[0]] if len(hit) else np.nan})
+    report.append(show("How much solar alone would cover as much as the best mix? (lab timetable)",
+                       pd.DataFrame(rows).round(1).to_string(index=False)))
+
+    fig, ax = plt.subplots(1, 2, figsize=(12, 4.4), sharey=True)
+    for a, t, title, lab_x in [(ax[0], cover["lab timetable"], "A. Same yearly energy", "wind's share of the energy (%)"),
+                               (ax[1], eq, f"B. Same installed power ({kw:.1f} kW)", "wind's share of the installed kW (%)")]:
+        for b, c in zip(BATTERY_DAYS, ["#9ecae1", "#6baed6", "#3182bd", "#08519c"]):
+            a.plot(t.index, t[b], color=c, label="no battery" if b == 0 else f"{b:g}-day battery")
+            a.plot(t[b].idxmax(), t[b].max(), "o", color=c)
+        a.set(title=title, xlabel=lab_x, ylim=(0, 100))
+    ax[0].set_ylabel("% of lab demand covered"); ax[1].legend(frameon=False, loc="upper right")
+    fig.tight_layout()
+    fig.savefig(RESULTS / "combined/figures/step2_mix.png", dpi=130)
+    (RESULTS / "combined/step2_mix_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def step1() -> None:
     """Do wind and solar produce at different times?"""
     import matplotlib
@@ -135,11 +285,11 @@ def step1() -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 200)
-    {1: step1}[args.step]()
+    {1: step1, 2: step2}[args.step]()
 
 
 if __name__ == "__main__":

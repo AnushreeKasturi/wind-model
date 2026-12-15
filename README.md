@@ -232,7 +232,7 @@ Run with `python run_solar.py --step N` (1-5), after `run_wind.py` steps 1-4. It
 
 ## Combined wind + solar model (in progress)
 
-Run with `python run_combined.py --step 1`, after `run_wind.py` steps 1-4 and `run_solar.py` steps 1-2. Both sources are per 1 kW installed and on the same yearly basis. Turbine: the assumed 10 kW at 20 m, closer in scale to a campus than the 1.5 MW one. Panel: south, 15° tilt.
+Run with `python run_combined.py --step N` (1-2 so far), after `run_wind.py` steps 1-4 and `run_solar.py` steps 1-2. Both sources are per 1 kW installed and on the same yearly basis. Turbine: the assumed 10 kW at 20 m, closer in scale to a campus than the 1.5 MW one. Panel: south, 15° tilt.
 
 - **Step 1, timing (done).**
   - *Yearly energy.* 1 kW of solar gives about 1,420 kWh and 1 kW of wind about 235 kWh.
@@ -241,6 +241,13 @@ Run with `python run_combined.py --step 1`, after `run_wind.py` steps 1-4 and `r
   - *Day to day.* Daily wind and solar are close to unrelated (rank correlation -0.10, 90% range -0.25 to 0.07). Wind is stronger on dull days mainly because both follow the monsoon, so it does not reliably fill in for a cloudy day.
   - The four wind assumptions change the amount of wind (235-852 kWh), not this pattern.
   - Report: `results/combined/step1_timing_report.txt`.
+- **Step 2, best mix (done).**
+  - *Demand.* The lab demand file is a fixed daily timetable repeated every day (including weekends) on the corrupted dates, not a measurement. Only its shape by time of day is used: 30.1 kWh per day, of which 18 kWh is a motor running non-stop. Constant demand is run as a check.
+  - *If wind and solar are sized to make the same yearly energy as the demand*, some wind helps: the best share of energy from wind is 30% without a battery (64% of demand covered, against 56% for solar alone) and 10% with a half-day battery (91% against 88%).
+  - *If the installed kW is fixed*, solar alone is best at every battery size with the base wind assumptions. With a half-day battery, 8.4 kW of solar alone covers as much as 7.0 kW of solar plus 4.7 kW of wind.
+  - *Reliability.* The 10% share is stable under all four wind assumptions and weekly resampling (gain 1.2-4.3 points). The fixed-kW answer is not fully stable: in the windiest scenario, wind's best share is 35% of the kW without a battery and 10% with one.
+  - *Simplifications.* 90% battery round trip, no power limit, no costs, and any turbine size allowed.
+  - Report: `results/combined/step2_mix_report.txt`.
 
 ## Next steps
 

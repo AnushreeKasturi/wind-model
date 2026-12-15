@@ -1,0 +1,120 @@
+
+=== Lab demand by time of day, kW (same every day of the week: a timetable, not a measurement) ===
+       median_kw    p05    p95  spread_of_weekday_medians
+00:00      0.765  0.765  0.765                        0.0
+07:00      0.765  0.765  0.765                        0.0
+08:00      1.700  1.700  1.800                        0.0
+10:00      1.700  1.700  1.800                        0.0
+11:00      3.200  3.200  3.300                        0.0
+11:30      1.700  1.700  1.800                        0.0
+15:00      3.190  3.190  3.290                        0.0
+15:30      1.690  1.690  1.790                        0.0
+18:00      1.690  1.690  1.790                        0.0
+19:00      0.765  0.765  0.770                        0.0
+23:00      0.765  0.765  0.765                        0.0
+
+=== Demand used ===
+11009 kWh per year, 30.1 kWh per day, average 1.26 kW (0.75 kW of it a motor running non-stop)
+
+=== A. Equal yearly energy (generation = demand), lab timetable: % of demand covered, by wind's share of the energy (rows) and battery size in days of demand (columns) ===
+     0.00  0.25  0.50  1.00
+0    55.6  77.9  87.8  89.7
+10   60.5  82.4  90.6  92.3
+20   62.9  82.9  88.8  90.2
+30   63.5  81.3  84.5  85.7
+40   63.0  77.7  78.9  80.1
+50   61.6  72.3  73.2  74.3
+60   59.1  66.4  67.3  68.4
+70   55.0  60.3  61.2  62.3
+80   49.1  53.9  54.9  56.0
+90   42.7  47.5  48.5  49.7
+100  36.0  41.0  42.2  43.3
+
+===    Best wind share of energy, % (lab timetable) ===
+0.00    30
+0.25    15
+0.50    10
+1.00    10
+
+=== A. Equal yearly energy (generation = demand), constant: % of demand covered, by wind's share of the energy (rows) and battery size in days of demand (columns) ===
+     0.00  0.25  0.50  1.00
+0    41.1  65.0  82.7  88.5
+10   46.3  70.0  86.5  91.2
+20   50.1  72.7  86.0  89.3
+30   52.3  73.2  82.8  84.6
+40   53.5  72.6  77.9  79.1
+50   53.7  70.3  72.4  73.6
+60   53.4  65.6  66.6  67.8
+70   51.8  60.0  60.8  62.0
+80   48.3  54.0  54.7  55.9
+90   42.8  47.7  48.5  49.6
+100  36.5  41.3  42.1  43.3
+
+===    Best wind share of energy, % (constant) ===
+0.00    50
+0.25    30
+0.50    15
+1.00    10
+
+=== B. Equal installed power (7.7 kW in total), lab timetable: % of demand covered, by wind's share of the installed kW ===
+     0.00  0.25  0.50  1.00
+0    55.6  77.9  87.8  89.7
+10   55.4  76.6  84.9  86.2
+20   54.9  74.6  80.4  81.4
+30   53.9  71.3  73.5  74.2
+40   52.4  65.5  65.9  66.6
+50   49.8  57.8  58.1  58.8
+60   46.1  49.9  50.2  50.9
+70   40.3  41.8  42.1  42.8
+80   32.2  33.5  33.8  34.5
+90   23.6  25.1  25.4  26.1
+100  14.9  16.7  17.1  17.8
+
+===    Best wind share of installed kW, % ===
+0.00    0
+0.25    0
+0.50    0
+1.00    0
+
+=== Does the best mix depend on the wind assumptions? (lab timetable) ===
+ sensor_m  shear  battery_days  wind_kwh_per_kw  A_best_energy_share_%  A_gain_vs_all_solar_pts  B_best_kw_share_%  B_gain_vs_all_solar_pts
+     10.0    0.1           0.0            235.5                     30                      7.8                  0                      0.0
+     10.0    0.1           0.5            235.5                     10                      2.8                  0                      0.0
+     10.0    0.2           0.0            306.9                     35                      8.2                 10                      0.1
+     10.0    0.2           0.5            306.9                     10                      2.8                  0                      0.0
+      3.0    0.1           0.0            433.1                     35                      8.7                 25                      1.2
+      3.0    0.1           0.5            433.1                     10                      2.8                  0                      0.0
+      3.0    0.2           0.0            852.1                     35                      9.6                 35                      5.7
+      3.0    0.2           0.5            852.1                     10                      2.9                 10                      0.4
+
+=== Best wind share of energy under weekly resampling (case A, lab timetable) ===
+ battery_days  best_share_p05  p50  p95  gain_pts_p05  gain_pts_p95
+          0.0            25.0 30.0 35.0           5.7           9.2
+          0.5            10.0 10.0 10.0           1.2           4.3
+
+=== Demand covered by month with a half-day battery, % (case A) ===
+     all solar  10% wind
+Jan       91.7      89.9
+Feb       99.6      99.1
+Mar      100.0      99.9
+Apr       99.8      99.2
+May       92.6      89.4
+Jun       92.5      98.2
+Jul       74.1      97.4
+Sep       86.1      93.2
+Oct       80.6      75.0
+Nov       83.9      79.8
+Dec       74.6      71.9
+
+=== What those mixes mean in installed kW for the lab (case A) ===
+ wind_energy_share_%  solar_kw  wind_kw
+                   0       7.7      0.0
+                  10       7.0      4.7
+                  20       6.2      9.4
+
+=== How much solar alone would cover as much as the best mix? (lab timetable) ===
+ battery_days  best_mix_%wind  covered_%  mix_solar_kw  mix_wind_kw  solar_only_kw_for_same_cover
+          0.0              30       63.5           5.4         14.0                          24.9
+          0.2              15       83.0           6.6          7.0                          10.4
+          0.5              10       90.6           7.0          4.7                           8.4
+          1.0              10       92.3           7.0          4.7                           8.2
