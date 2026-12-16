@@ -24,7 +24,7 @@ pip install -r requirements.txt
 # put the source files in data/raw/ (see Data), then:
 python run_all.py                  # every step in the right order, about an hour
 python run_all.py run_wind.py 7    # resume from a given step
-python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-6)
+python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7)
 python -m pytest                   # quick checks of the formulas, no data needed
 ```
 
@@ -206,6 +206,21 @@ All figures below are on the 10 held-out test weeks (3,296 half-hours, 981 of th
 - It covers five months, not a year, and most of these rows had already been used to train the main models, so it is a second look at the same record.
 - Reports: `results/step14_later_months_report.txt`, `results/solar/step7_later_months_report.txt`.
 
+**Confusion matrices.** The models predict amounts, so their output is grouped into classes here. Wind is split into producing (at least 5 kWh per half-hour) or not; solar into low (below 0.1 kWh), medium (0.1–0.3) and high (0.3 or more).
+
+![Confusion matrices for the wind and solar forecasts, random forest and MLP](results/combined/figures/step7_confusion.png)
+
+| Share of half-hours in the right class | Random forest | MLP | Simple guess* |
+|---|---|---|---|
+| Wind | 91% | 90% | 92% |
+| Solar | 90% | 90% | 89% |
+
+\*Wind: same energy as the last half-hour. Solar: same cloudiness.
+
+- **The simple guess does about as well here**, because the class rarely changes within half an hour. The models' gain is in the amount, so R² and RMSE are the main results.
+- **The class limits are a choice**, and other limits give other percentages.
+- From `python run_combined.py --step 7`; report: `results/combined/step7_confusion_report.txt`.
+
 **How sure the energy wind rose is.** The ranges are 90% intervals from resampling the 49 weeks 2,000 times. Weeks are treated as independent, so real uncertainty is larger.
 
 | Direction | Share of energy | Likely range |
@@ -271,7 +286,7 @@ Run with `python run_solar.py --step N` (1-7), after `run_wind.py` steps 1-4. It
 
 ## Combined wind + solar model
 
-Run with `python run_combined.py --step N` (1-6), after `run_wind.py` steps 1-4 and `run_solar.py` steps 1-2. Both sources are per 1 kW installed and on the same yearly basis. Turbine: the assumed 10 kW at 20 m, closer in scale to a campus than the 1.5 MW one. Panel: south, 15° tilt.
+Run with `python run_combined.py --step N` (1-7), after `run_wind.py` steps 1-4 and `run_solar.py` steps 1-2. Both sources are per 1 kW installed and on the same yearly basis. Turbine: the assumed 10 kW at 20 m, closer in scale to a campus than the 1.5 MW one. Panel: south, 15° tilt.
 
 - **Step 1, timing (done).**
   - *Yearly energy.* 1 kW of solar gives about 1,420 kWh and 1 kW of wind about 235 kWh.

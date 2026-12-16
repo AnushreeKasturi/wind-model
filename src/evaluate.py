@@ -130,3 +130,11 @@ def rose_bootstrap(week: pd.Series, sector: pd.Series, value: pd.Series, n_secto
     top = np.bincount(sh.argmax(axis=1), minlength=n_sectors)
     return pd.DataFrame({"share_pct": base, "p05": np.percentile(sh, 5, axis=0),
                          "p95": np.percentile(sh, 95, axis=0), "top_pct": 100 * top / n_boot})
+
+
+def confusion(actual, predicted, limits: list[float]) -> np.ndarray:
+    """Counts by class (rows actual, columns predicted). A value equal to a limit goes in the higher class."""
+    k = len(limits) + 1
+    m = np.zeros((k, k), dtype=int)
+    np.add.at(m, (np.digitize(actual, limits), np.digitize(predicted, limits)), 1)
+    return m

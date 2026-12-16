@@ -677,13 +677,51 @@ RANK = {"panels_kw": 7.0, "turbine_kw": 4.7, "panel_gaps_m": [5, 10, 15, 20, 30]
         "turbine_spacing_D": [3, 5, 8], "min_spacing_D": 5}
 
 
+# Step 7 classes, kWh per half-hour: ASSUMED limits; other limits give other percentages.
+CLASSES = {"wind": ([5.0], ["Not producing", "Producing"]), "solar": ([0.1, 0.3], ["Low", "Medium", "High"])}
+
+
+def step7() -> None:
+    """Confusion matrices: the predicted energy amounts grouped into classes."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from src import evaluate as E
+
+    report = ["The models predict amounts, so this is an extra view; R2 and RMSE are the main results.\n"]
+    fig, ax = plt.subplots(2, 2, figsize=(11, 9.5))
+    for r, (src, guess) in enumerate([("wind", "Persistence (extra)"), ("solar", "Same cloudiness")]):
+        p = pd.read_parquet(ROOT / f"features/{src}_test_predictions.parquet")
+        limits, names = CLASSES[src]
+        for c, (col, label) in enumerate([("RandomForest", "random forest"), ("MLP", "MLP"), (guess, "simple guess")]):
+            m = E.confusion(p["y_true"], p[col], limits)
+            right = 100 * np.trace(m) / m.sum()
+            per = pd.DataFrame({"precision_%": 100 * np.diag(m) / m.sum(axis=0), "recall_%": 100 * np.diag(m) / m.sum(axis=1)}, index=names)
+            report.append(show(f"{src}, {label}: {right:.1f}% correct of {m.sum()} (rows actual, columns predicted)",
+                               pd.DataFrame(m, names, names).join(per.round(1))))
+            if c == 2:
+                continue
+            q, a = 100 * m / m.sum(axis=1, keepdims=True), ax[r, c]
+            a.imshow(q, cmap="Blues", vmin=0, vmax=100)
+            for i, j in np.ndindex(m.shape):
+                a.text(j, i, f"{m[i, j]:,}\n({q[i, j]:.0f}%)", ha="center", va="center", fontsize=13, color="white" if q[i, j] > 55 else "black")
+            a.set_xticks(range(len(m)), names)
+            a.set_yticks(range(len(m)), names, rotation=90, va="center")
+            a.set(xlabel="Predicted", ylabel="Actual", title=f"{src.capitalize()}, {label}: {right:.0f}% correct")
+    fig.text(0.5, 0.005, "10 held-out test weeks. % = share of each actual class (row). Wind: producing = at least 5 kWh per half-hour (1.5 MW turbine).\n"
+             "Solar, 1 kW panel, daylight: low < 0.1, medium 0.1 to 0.3, high 0.3 kWh or more per half-hour.", ha="center", fontsize=10)
+    fig.tight_layout(rect=(0, 0.045, 1, 1))
+    fig.savefig(RESULTS / "combined/figures/step7_confusion.png", dpi=130)
+    (RESULTS / "combined/step7_confusion_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6, 7])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 200)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7}[args.step]()
 
 
 if __name__ == "__main__":
