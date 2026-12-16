@@ -1,0 +1,34 @@
+The models predict amounts, so this is an extra view; R2 and RMSE are the main results.
+
+=== wind, random forest: 90.9% correct of 3296 (rows actual, columns predicted) ===
+               Not producing  Producing  precision_%  recall_%
+Not producing           2111        204         95.6      91.2
+Producing                 97        884         81.2      90.1
+
+=== wind, MLP: 90.4% correct of 3296 (rows actual, columns predicted) ===
+               Not producing  Producing  precision_%  recall_%
+Not producing           2105        210         95.1      90.9
+Producing                108        873         80.6      89.0
+
+=== wind, simple guess: 91.9% correct of 3296 (rows actual, columns predicted) ===
+               Not producing  Producing  precision_%  recall_%
+Not producing           2182        133         94.3      94.3
+Producing                133        848         86.4      86.4
+
+=== solar, random forest: 89.5% correct of 1482 (rows actual, columns predicted) ===
+        Low  Medium  High  precision_%  recall_%
+Low     463      48     0         94.5      90.6
+Medium   27     637    18         85.3      93.4
+High      0      62   227         92.7      78.5
+
+=== solar, MLP: 89.7% correct of 1482 (rows actual, columns predicted) ===
+        Low  Medium  High  precision_%  recall_%
+Low     459      52     0         94.8      89.8
+Medium   25     635    22         85.7      93.1
+High      0      54   235         91.4      81.3
+
+=== solar, simple guess: 88.8% correct of 1482 (rows actual, columns predicted) ===
+        Low  Medium  High  precision_%  recall_%
+Low     466      45     0         89.3      91.2
+Medium   56     599    27         87.8      87.8
+High      0      38   251         90.3      86.9

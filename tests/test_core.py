@@ -9,6 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from run_combined import run_battery
 from run_wind import CONFIG
+from src import evaluate as E
 from src import features as F
 from src import layout as L
 from src import models as M
@@ -104,3 +105,7 @@ def test_planner_matches_trying_everything():
                 m = run_battery(g, np.tile(load[0], 20), np.zeros(960), b * 5.0)[-48:]
                 best = max(best, 100 * m.sum() / load.sum())
     assert r["cost"] <= 400e3 and r["covered"] == pytest.approx(best, abs=0.2)
+
+
+def test_confusion_counts():
+    assert E.confusion([0, 5, 9, 1], [0, 4, 9, 6], [5]).tolist() == [[1, 1], [1, 1]]
