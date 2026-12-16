@@ -5,6 +5,8 @@ kept, and the choice is left to the user (see config TIMESTAMP_SOURCE).
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -245,3 +247,85 @@ def wind_samp_summary(df: pd.DataFrame) -> pd.Series:
         "rows_below_50%_of_max": int((s < 0.5 * full).sum()),
         "rows_below_80%_of_max": int((s < 0.8 * full).sum()),
     })
+
+
+# Trend checks, in the spirit of the NREL handbook's tables: (column, steps, limit, text).
+TREND_LIMITS = [
+    ("Wind Speed", 2, 5.0, "wind speed changes by more than 5 m/s in 1 hour"),
+    ("Temp Out", 2, 5.0, "temperature changes by more than 5 deg C in 1 hour"),
+    ("Bar", 6, 7.5, "pressure changes by more than 1 kPa (7.5 mmHg) in 3 hours"),
+]
+# (column, rows with the same value, text); wind rows count only while the wind blows
+STUCK_LIMITS = [
+    ("Wind Speed", 12, "wind speed (not calm) unchanged for 6 hours"),
+    ("Wind Dir", 48, "wind direction unchanged for 24 hours while the wind blows"),
+    ("Temp Out", 12, "temperature unchanged for 6 hours"),
+    ("Bar", 12, "pressure unchanged for 6 hours"),
+]
+
+
+def trend_checks(df: pd.DataFrame, ts_col: str, speed_to_ms: float) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Sudden jumps and stuck sensors, checked only across rows that are really
+    consecutive in time. Returns (summary, flagged rows). Nothing is changed:
+    a weather front can trip these limits, so they are for review."""
+    d = df.sort_values(ts_col).reset_index(drop=True)
+    ts = d[ts_col]
+    num = {c: pd.to_numeric(d[c], errors="coerce") for c in ["Wind Speed", "Wind Dir", "Temp Out", "Bar"]}
+    num["Wind Speed"] = num["Wind Speed"] * speed_to_ms
+    summary, hits = [], []
+
+    def add(text, mask, value):
+        summary.append({"check": text, "rows_flagged": int(mask.sum())})
+        hits.append(pd.DataFrame({"time": ts[mask], "check": text, "value": value[mask]}))
+
+    for col, k, limit, text in TREND_LIMITS:
+        real = (ts - ts.shift(k)) == k * SLOT
+        change = num[col] - num[col].shift(k)
+        add(text, real & (change.abs() > limit), change.round(2))
+    for col, n, text in STUCK_LIMITS:
+        v = num[col]
+        new = (v != v.shift()) | (ts.diff() != SLOT) | v.isna()
+        if col.startswith("Wind"):
+            blowing = num["Wind Speed"] > 0
+            new |= ~blowing | ~blowing.shift(fill_value=False)
+        run = new.cumsum()
+        size = run.groupby(run).transform("size")
+        add(text, (size >= n) & v.notna(), v.round(2))
+    return pd.DataFrame(summary), pd.concat(hits, ignore_index=True)
+
+
+# ---------------------------------------------------------------- vane check
+def wrap(deg):
+    """Angle difference in -180..180."""
+    return (np.asarray(deg) + 180) % 360 - 180
+
+
+def load_reanalysis(era5_json, power_json) -> dict[str, pd.DataFrame]:
+    """Public hourly 10 m wind for the site's grid cell (UTC): ERA5 and NASA POWER (MERRA-2)."""
+    import json
+    h = json.loads(Path(era5_json).read_text(encoding="utf-8"))["hourly"]
+    era = pd.DataFrame({"speed": h["wind_speed_10m"], "dir": h["wind_direction_10m"]}, index=pd.to_datetime(h["time"])).astype(float)
+    q = json.loads(Path(power_json).read_text(encoding="utf-8"))["properties"]["parameter"]
+    nasa = pd.DataFrame({"speed": q["WS10M"], "dir": q["WD10M"]})
+    nasa.index = pd.to_datetime(nasa.index, format="%Y%m%d%H")
+    return {"ERA5": era, "NASA POWER": nasa.where(nasa > -900)}
+
+
+def compare_direction(speed: pd.Series, direction: pd.Series, ref: pd.DataFrame, min_speed: float = 1.0) -> pd.DataFrame:
+    """Hourly station wind (vector mean) beside a reference. `turn` is how many
+    degrees must be added to the logged direction to match it."""
+    ok = (speed > 0) & direction.notna()
+    utc = (speed.index - pd.Timedelta(minutes=15) - pd.Timedelta(hours=5.5)).round("h")
+    z = pd.Series((speed * np.exp(1j * np.radians(direction))).to_numpy(), index=utc)[ok.to_numpy()]
+    z = z.groupby(level=0).mean()
+    r = ref.reindex(z.index)
+    out = pd.DataFrame({"st_speed": np.abs(z), "st_dir": np.degrees(np.angle(z)) % 360, "ref_speed": r["speed"], "ref_dir": r["dir"]}).dropna()
+    out = out[(out["st_speed"] > min_speed) & (out["ref_speed"] > min_speed)]
+    out["turn"] = wrap(out["ref_dir"] - out["st_dir"])
+    return out
+
+
+def mean_angle(deg) -> tuple[float, float]:
+    """Circular mean (0-360) and agreement (1 = all equal, 0 = random)."""
+    m = np.mean(np.exp(1j * np.radians(np.asarray(deg, dtype=float))))
+    return float(np.degrees(np.angle(m)) % 360), float(abs(m))

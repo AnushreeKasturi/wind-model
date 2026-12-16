@@ -354,3 +354,34 @@ def forecast_scores(p: pd.DataFrame, models: list[str], rated_kwh: float, refere
         "total_energy_accuracy": 100 - abs(100 * (p[m].sum() / y.sum() - 1)),
         "weeks_total_within_10pct": int(((wk[m] / wk["y_true"] - 1).abs() <= 0.10).sum()),
     } for m in models]).set_index("model")
+
+
+# ---------------------------------------------------------------- step 6: pvlib
+def pvlib_sky(ghi: pd.Series, d: pd.DataFrame, lat: float, lon: float) -> pd.DataFrame:
+    """Sun position, clear-sky light and the Erbs split from pvlib, at each interval's midpoint."""
+    import pvlib
+    mid = (d.index - pd.Timedelta(minutes=15)).tz_localize("Asia/Kolkata")
+    sun = pvlib.solarposition.get_solarposition(mid, lat, lon)
+    z = sun["zenith"].to_numpy()
+    e = pvlib.irradiance.erbs(ghi.to_numpy(), z, mid)
+    return pd.DataFrame({"zenith": z, "azimuth": sun["azimuth"].to_numpy(), "ghi": ghi.to_numpy(),
+                         "dni": np.nan_to_num(e["dni"]), "dhi": np.where(np.isfinite(e["dhi"]), e["dhi"], ghi),
+                         "extra": np.asarray(pvlib.irradiance.get_extra_radiation(mid)),
+                         "airmass": pvlib.atmosphere.get_relative_airmass(z),
+                         "clear": pvlib.clearsky.haurwitz(pd.Series(z, index=d.index))["ghi"].to_numpy()}, index=d.index)
+
+
+def orientation_energy_pvlib(sky: pd.DataFrame, d: pd.DataFrame, wind_ms: pd.Series, panel: dict, step_hours: float,
+                             azimuths: np.ndarray, tilts: np.ndarray, model: str) -> np.ndarray:
+    """Same table as orientation_energy, with pvlib doing the tilted-panel light and cell temperature."""
+    import pvlib
+    out = np.empty((len(d), len(azimuths), len(tilts)), dtype="float32")
+    for i, a in enumerate(azimuths):
+        for j, b in enumerate(tilts):
+            poa = pvlib.irradiance.get_total_irradiance(
+                b, a, sky["zenith"], sky["azimuth"], sky["dni"], sky["ghi"], sky["dhi"], dni_extra=sky["extra"],
+                airmass=sky["airmass"], albedo=panel["albedo"], model=model)["poa_global"].fillna(0)
+            cell = pvlib.temperature.faiman(poa, d["temp_c"], wind_ms, panel["faiman_u0"], panel["faiman_u1"])
+            kw = pvlib.pvsystem.pvwatts_dc(poa, cell, panel["rated_kw"], panel["temp_coeff_per_c"]) * (1 - panel["other_losses"])
+            out[:, i, j] = kw.clip(lower=0) * step_hours
+    return out

@@ -1,0 +1,14 @@
+
+=== Setup ===
+Train up to 19 Jul 2024 (5048 daylight half-hours), test from 22 Sep 2024 to 17 Feb 2025 (2147). Not a full year.
+Shaded sun positions were learned from training weeks across the whole record, so the shadow mask is shared.
+
+=== Later months ===
+                        RMSE_kwh  MAE_kwh  RMSE_vs_Same_cloudiness_%      r2  within_10pct  within_25pct  total_energy_accuracy  weeks_total_within_10pct
+model                                                                                                                                                    
+Same as last half-hour    0.0537   0.0404                    22.2922  0.7798       22.6592       53.8702                99.3150                        16
+Same cloudiness           0.0439   0.0259                     0.0000  0.8528       46.9413       70.4744                99.8982                        16
+SVR                       0.0435   0.0290                    -1.0069  0.8557       41.0112       68.2896                96.5124                        11
+RandomForest              0.0402   0.0254                    -8.4647  0.8766       47.7528       74.7815                99.8619                        14
+XGBoost                   0.0402   0.0261                    -8.5603  0.8769       44.1948       73.4082                98.6291                        14
+MLP                       0.0408   0.0267                    -7.2163  0.8733       43.5081       70.7865                95.6350                        15

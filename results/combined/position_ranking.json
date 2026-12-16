@@ -1,0 +1,698 @@
+{
+ "rules_assumed": {
+  "panels_kw": 7.0,
+  "turbine_kw": 4.7,
+  "panel_gaps_m": [
+   5,
+   10,
+   15,
+   20,
+   30
+  ],
+  "max_shadow_loss_%": 1.0,
+  "max_wind_share_%": 15.0,
+  "turbine_spacing_D": [
+   3,
+   5,
+   8
+  ],
+  "min_spacing_D": 5
+ },
+ "panels": [
+  {
+   "rank": 1,
+   "panels_on_side": "S",
+   "gap_m": 10,
+   "shadow_loss_%": 0.0,
+   "wind_from_that_side_%": 2.68,
+   "panel_kwh_year": 9958.93,
+   "allowed": "yes"
+  },
+  {
+   "rank": 2,
+   "panels_on_side": "SW",
+   "gap_m": 15,
+   "shadow_loss_%": 0.0,
+   "wind_from_that_side_%": 2.08,
+   "panel_kwh_year": 9958.93,
+   "allowed": "yes"
+  },
+  {
+   "rank": 3,
+   "panels_on_side": "S",
+   "gap_m": 15,
+   "shadow_loss_%": 0.0,
+   "wind_from_that_side_%": 2.68,
+   "panel_kwh_year": 9958.93,
+   "allowed": "yes"
+  },
+  {
+   "rank": 4,
+   "panels_on_side": "SW",
+   "gap_m": 20,
+   "shadow_loss_%": 0.0,
+   "wind_from_that_side_%": 2.08,
+   "panel_kwh_year": 9958.93,
+   "allowed": "yes"
+  },
+  {
+   "rank": 5,
+   "panels_on_side": "S",
+   "gap_m": 20,
+   "shadow_loss_%": 0.0,
+   "wind_from_that_side_%": 2.68,
+   "panel_kwh_year": 9958.93,
+   "allowed": "yes"
+  },
+  {
+   "rank": 6,
+   "panels_on_side": "SW",
+   "gap_m": 30,
+   "shadow_loss_%": 0.0,
+   "wind_from_that_side_%": 2.08,
+   "panel_kwh_year": 9958.93,
+   "allowed": "yes"
+  },
+  {
+   "rank": 7,
+   "panels_on_side": "N",
+   "gap_m": 30,
+   "shadow_loss_%": 0.0,
+   "wind_from_that_side_%": 2.68,
+   "panel_kwh_year": 9958.93,
+   "allowed": "yes"
+  },
+  {
+   "rank": 8,
+   "panels_on_side": "S",
+   "gap_m": 30,
+   "shadow_loss_%": 0.0,
+   "wind_from_that_side_%": 2.68,
+   "panel_kwh_year": 9958.93,
+   "allowed": "yes"
+  },
+  {
+   "rank": 9,
+   "panels_on_side": "N",
+   "gap_m": 20,
+   "shadow_loss_%": 0.12,
+   "wind_from_that_side_%": 2.68,
+   "panel_kwh_year": 9947.08,
+   "allowed": "yes"
+  },
+  {
+   "rank": 10,
+   "panels_on_side": "NE",
+   "gap_m": 30,
+   "shadow_loss_%": 0.36,
+   "wind_from_that_side_%": 2.08,
+   "panel_kwh_year": 9922.83,
+   "allowed": "yes"
+  },
+  {
+   "rank": 11,
+   "panels_on_side": "SW",
+   "gap_m": 10,
+   "shadow_loss_%": 0.46,
+   "wind_from_that_side_%": 2.08,
+   "panel_kwh_year": 9913.02,
+   "allowed": "yes"
+  },
+  {
+   "rank": 12,
+   "panels_on_side": "SE",
+   "gap_m": 15,
+   "shadow_loss_%": 0.0,
+   "wind_from_that_side_%": 16.02,
+   "panel_kwh_year": 9958.93,
+   "allowed": "no: blocks wind side"
+  },
+  {
+   "rank": 13,
+   "panels_on_side": "SE",
+   "gap_m": 20,
+   "shadow_loss_%": 0.0,
+   "wind_from_that_side_%": 16.02,
+   "panel_kwh_year": 9958.93,
+   "allowed": "no: blocks wind side"
+  },
+  {
+   "rank": 14,
+   "panels_on_side": "SE",
+   "gap_m": 30,
+   "shadow_loss_%": 0.0,
+   "wind_from_that_side_%": 16.02,
+   "panel_kwh_year": 9958.93,
+   "allowed": "no: blocks wind side"
+  },
+  {
+   "rank": 15,
+   "panels_on_side": "NW",
+   "gap_m": 30,
+   "shadow_loss_%": 0.2,
+   "wind_from_that_side_%": 16.02,
+   "panel_kwh_year": 9938.63,
+   "allowed": "no: blocks wind side"
+  },
+  {
+   "rank": 16,
+   "panels_on_side": "E",
+   "gap_m": 30,
+   "shadow_loss_%": 0.32,
+   "wind_from_that_side_%": 87.66,
+   "panel_kwh_year": 9927.49,
+   "allowed": "no: blocks wind side"
+  },
+  {
+   "rank": 17,
+   "panels_on_side": "W",
+   "gap_m": 30,
+   "shadow_loss_%": 0.33,
+   "wind_from_that_side_%": 87.66,
+   "panel_kwh_year": 9925.7,
+   "allowed": "no: blocks wind side"
+  },
+  {
+   "rank": 18,
+   "panels_on_side": "SE",
+   "gap_m": 10,
+   "shadow_loss_%": 0.37,
+   "wind_from_that_side_%": 16.02,
+   "panel_kwh_year": 9922.36,
+   "allowed": "no: blocks wind side"
+  },
+  {
+   "rank": 19,
+   "panels_on_side": "E",
+   "gap_m": 20,
+   "shadow_loss_%": 0.82,
+   "wind_from_that_side_%": 87.66,
+   "panel_kwh_year": 9877.6,
+   "allowed": "no: blocks wind side"
+  },
+  {
+   "rank": 20,
+   "panels_on_side": "W",
+   "gap_m": 20,
+   "shadow_loss_%": 0.89,
+   "wind_from_that_side_%": 87.66,
+   "panel_kwh_year": 9869.88,
+   "allowed": "no: blocks wind side"
+  },
+  {
+   "rank": 21,
+   "panels_on_side": "S",
+   "gap_m": 5,
+   "shadow_loss_%": 1.23,
+   "wind_from_that_side_%": 2.68,
+   "panel_kwh_year": 9836.5,
+   "allowed": "no: shadow"
+  },
+  {
+   "rank": 22,
+   "panels_on_side": "E",
+   "gap_m": 15,
+   "shadow_loss_%": 1.35,
+   "wind_from_that_side_%": 87.66,
+   "panel_kwh_year": 9824.42,
+   "allowed": "no: shadow, blocks wind side"
+  },
+  {
+   "rank": 23,
+   "panels_on_side": "W",
+   "gap_m": 15,
+   "shadow_loss_%": 1.5,
+   "wind_from_that_side_%": 87.66,
+   "panel_kwh_year": 9809.24,
+   "allowed": "no: shadow, blocks wind side"
+  },
+  {
+   "rank": 24,
+   "panels_on_side": "NE",
+   "gap_m": 20,
+   "shadow_loss_%": 1.53,
+   "wind_from_that_side_%": 2.08,
+   "panel_kwh_year": 9806.62,
+   "allowed": "no: shadow"
+  },
+  {
+   "rank": 25,
+   "panels_on_side": "NW",
+   "gap_m": 20,
+   "shadow_loss_%": 1.46,
+   "wind_from_that_side_%": 16.02,
+   "panel_kwh_year": 9813.21,
+   "allowed": "no: shadow, blocks wind side"
+  },
+  {
+   "rank": 26,
+   "panels_on_side": "N",
+   "gap_m": 15,
+   "shadow_loss_%": 1.6,
+   "wind_from_that_side_%": 2.68,
+   "panel_kwh_year": 9799.62,
+   "allowed": "no: shadow"
+  },
+  {
+   "rank": 27,
+   "panels_on_side": "SE",
+   "gap_m": 5,
+   "shadow_loss_%": 2.25,
+   "wind_from_that_side_%": 16.02,
+   "panel_kwh_year": 9735.09,
+   "allowed": "no: shadow, blocks wind side"
+  },
+  {
+   "rank": 28,
+   "panels_on_side": "E",
+   "gap_m": 10,
+   "shadow_loss_%": 2.45,
+   "wind_from_that_side_%": 87.66,
+   "panel_kwh_year": 9715.0,
+   "allowed": "no: shadow, blocks wind side"
+  },
+  {
+   "rank": 29,
+   "panels_on_side": "SW",
+   "gap_m": 5,
+   "shadow_loss_%": 2.5,
+   "wind_from_that_side_%": 2.08,
+   "panel_kwh_year": 9709.67,
+   "allowed": "no: shadow"
+  },
+  {
+   "rank": 30,
+   "panels_on_side": "W",
+   "gap_m": 10,
+   "shadow_loss_%": 2.74,
+   "wind_from_that_side_%": 87.66,
+   "panel_kwh_year": 9685.74,
+   "allowed": "no: shadow, blocks wind side"
+  },
+  {
+   "rank": 31,
+   "panels_on_side": "NE",
+   "gap_m": 15,
+   "shadow_loss_%": 3.1,
+   "wind_from_that_side_%": 2.08,
+   "panel_kwh_year": 9649.71,
+   "allowed": "no: shadow"
+  },
+  {
+   "rank": 32,
+   "panels_on_side": "NW",
+   "gap_m": 15,
+   "shadow_loss_%": 3.42,
+   "wind_from_that_side_%": 16.02,
+   "panel_kwh_year": 9618.32,
+   "allowed": "no: shadow, blocks wind side"
+  },
+  {
+   "rank": 33,
+   "panels_on_side": "E",
+   "gap_m": 5,
+   "shadow_loss_%": 4.28,
+   "wind_from_that_side_%": 87.66,
+   "panel_kwh_year": 9532.71,
+   "allowed": "no: shadow, blocks wind side"
+  },
+  {
+   "rank": 34,
+   "panels_on_side": "W",
+   "gap_m": 5,
+   "shadow_loss_%": 4.74,
+   "wind_from_that_side_%": 87.66,
+   "panel_kwh_year": 9486.93,
+   "allowed": "no: shadow, blocks wind side"
+  },
+  {
+   "rank": 35,
+   "panels_on_side": "NE",
+   "gap_m": 10,
+   "shadow_loss_%": 4.7,
+   "wind_from_that_side_%": 2.08,
+   "panel_kwh_year": 9491.03,
+   "allowed": "no: shadow"
+  },
+  {
+   "rank": 36,
+   "panels_on_side": "N",
+   "gap_m": 10,
+   "shadow_loss_%": 4.79,
+   "wind_from_that_side_%": 2.68,
+   "panel_kwh_year": 9482.34,
+   "allowed": "no: shadow"
+  },
+  {
+   "rank": 37,
+   "panels_on_side": "NW",
+   "gap_m": 10,
+   "shadow_loss_%": 5.15,
+   "wind_from_that_side_%": 16.02,
+   "panel_kwh_year": 9446.11,
+   "allowed": "no: shadow, blocks wind side"
+  },
+  {
+   "rank": 38,
+   "panels_on_side": "NE",
+   "gap_m": 5,
+   "shadow_loss_%": 6.69,
+   "wind_from_that_side_%": 2.08,
+   "panel_kwh_year": 9292.95,
+   "allowed": "no: shadow"
+  },
+  {
+   "rank": 39,
+   "panels_on_side": "N",
+   "gap_m": 5,
+   "shadow_loss_%": 7.04,
+   "wind_from_that_side_%": 2.68,
+   "panel_kwh_year": 9257.58,
+   "allowed": "no: shadow"
+  },
+  {
+   "rank": 40,
+   "panels_on_side": "NW",
+   "gap_m": 5,
+   "shadow_loss_%": 7.18,
+   "wind_from_that_side_%": 16.02,
+   "panel_kwh_year": 9243.98,
+   "allowed": "no: shadow, blocks wind side"
+  }
+ ],
+ "second_turbine": [
+  {
+   "rank": 1,
+   "second_turbine": "N",
+   "spacing_D": 8,
+   "metres": 64.0,
+   "wake_loss_%_base": 0.07,
+   "wake_loss_%_worst": 0.07,
+   "extra_shadow_loss_%": 0.0,
+   "total_kwh_year_base": 12170.64,
+   "allowed": "yes",
+   "mean_rank_8_cases": 1.5,
+   "worst_rank": 1.5
+  },
+  {
+   "rank": 2,
+   "second_turbine": "S",
+   "spacing_D": 8,
+   "metres": 64.0,
+   "wake_loss_%_base": 0.07,
+   "wake_loss_%_worst": 0.07,
+   "extra_shadow_loss_%": 0.0,
+   "total_kwh_year_base": 12170.64,
+   "allowed": "yes",
+   "mean_rank_8_cases": 1.5,
+   "worst_rank": 1.5
+  },
+  {
+   "rank": 3,
+   "second_turbine": "N",
+   "spacing_D": 5,
+   "metres": 40.0,
+   "wake_loss_%_base": 0.17,
+   "wake_loss_%_worst": 0.18,
+   "extra_shadow_loss_%": 0.0,
+   "total_kwh_year_base": 12168.38,
+   "allowed": "yes",
+   "mean_rank_8_cases": 3.5,
+   "worst_rank": 3.5
+  },
+  {
+   "rank": 4,
+   "second_turbine": "S",
+   "spacing_D": 5,
+   "metres": 40.0,
+   "wake_loss_%_base": 0.17,
+   "wake_loss_%_worst": 0.18,
+   "extra_shadow_loss_%": 0.0,
+   "total_kwh_year_base": 12168.38,
+   "allowed": "yes",
+   "mean_rank_8_cases": 3.5,
+   "worst_rank": 3.5
+  },
+  {
+   "rank": 5,
+   "second_turbine": "NE",
+   "spacing_D": 8,
+   "metres": 64.0,
+   "wake_loss_%_base": 0.19,
+   "wake_loss_%_worst": 0.2,
+   "extra_shadow_loss_%": 0.0,
+   "total_kwh_year_base": 12167.96,
+   "allowed": "yes",
+   "mean_rank_8_cases": 5.0,
+   "worst_rank": 5.0
+  },
+  {
+   "rank": 6,
+   "second_turbine": "NE",
+   "spacing_D": 5,
+   "metres": 40.0,
+   "wake_loss_%_base": 0.33,
+   "wake_loss_%_worst": 0.36,
+   "extra_shadow_loss_%": 0.0,
+   "total_kwh_year_base": 12164.88,
+   "allowed": "yes",
+   "mean_rank_8_cases": 6.25,
+   "worst_rank": 7.0
+  },
+  {
+   "rank": 7,
+   "second_turbine": "SW",
+   "spacing_D": 8,
+   "metres": 64.0,
+   "wake_loss_%_base": 0.19,
+   "wake_loss_%_worst": 0.2,
+   "extra_shadow_loss_%": 0.1,
+   "total_kwh_year_base": 12157.68,
+   "allowed": "yes",
+   "mean_rank_8_cases": 6.75,
+   "worst_rank": 7.0
+  },
+  {
+   "rank": 8,
+   "second_turbine": "NW",
+   "spacing_D": 8,
+   "metres": 64.0,
+   "wake_loss_%_base": 0.77,
+   "wake_loss_%_worst": 0.86,
+   "extra_shadow_loss_%": 0.0,
+   "total_kwh_year_base": 12155.28,
+   "allowed": "yes",
+   "mean_rank_8_cases": 8.0,
+   "worst_rank": 8.0
+  },
+  {
+   "rank": 9,
+   "second_turbine": "SE",
+   "spacing_D": 8,
+   "metres": 64.0,
+   "wake_loss_%_base": 0.77,
+   "wake_loss_%_worst": 0.86,
+   "extra_shadow_loss_%": 0.04,
+   "total_kwh_year_base": 12151.68,
+   "allowed": "yes",
+   "mean_rank_8_cases": 9.0,
+   "worst_rank": 9.0
+  },
+  {
+   "rank": 10,
+   "second_turbine": "NW",
+   "spacing_D": 5,
+   "metres": 40.0,
+   "wake_loss_%_base": 1.46,
+   "wake_loss_%_worst": 1.64,
+   "extra_shadow_loss_%": 0.0,
+   "total_kwh_year_base": 12139.82,
+   "allowed": "yes",
+   "mean_rank_8_cases": 10.0,
+   "worst_rank": 10.0
+  },
+  {
+   "rank": 11,
+   "second_turbine": "W",
+   "spacing_D": 8,
+   "metres": 64.0,
+   "wake_loss_%_base": 10.01,
+   "wake_loss_%_worst": 10.01,
+   "extra_shadow_loss_%": 0.02,
+   "total_kwh_year_base": 11948.62,
+   "allowed": "yes",
+   "mean_rank_8_cases": 11.0,
+   "worst_rank": 11.0
+  },
+  {
+   "rank": 12,
+   "second_turbine": "E",
+   "spacing_D": 8,
+   "metres": 64.0,
+   "wake_loss_%_base": 10.01,
+   "wake_loss_%_worst": 10.01,
+   "extra_shadow_loss_%": 0.03,
+   "total_kwh_year_base": 11947.81,
+   "allowed": "yes",
+   "mean_rank_8_cases": 12.0,
+   "worst_rank": 12.0
+  },
+  {
+   "rank": 13,
+   "second_turbine": "E",
+   "spacing_D": 5,
+   "metres": 40.0,
+   "wake_loss_%_base": 17.08,
+   "wake_loss_%_worst": 17.08,
+   "extra_shadow_loss_%": 0.16,
+   "total_kwh_year_base": 11778.52,
+   "allowed": "yes",
+   "mean_rank_8_cases": 13.0,
+   "worst_rank": 13.0
+  },
+  {
+   "rank": 14,
+   "second_turbine": "W",
+   "spacing_D": 5,
+   "metres": 40.0,
+   "wake_loss_%_base": 17.08,
+   "wake_loss_%_worst": 17.08,
+   "extra_shadow_loss_%": 0.16,
+   "total_kwh_year_base": 11778.3,
+   "allowed": "yes",
+   "mean_rank_8_cases": 14.0,
+   "worst_rank": 14.0
+  },
+  {
+   "rank": 15,
+   "second_turbine": "N",
+   "spacing_D": 3,
+   "metres": 24.0,
+   "wake_loss_%_base": 0.49,
+   "wake_loss_%_worst": 0.53,
+   "extra_shadow_loss_%": 0.0,
+   "total_kwh_year_base": 12161.45,
+   "allowed": "no",
+   "mean_rank_8_cases": NaN,
+   "worst_rank": NaN
+  },
+  {
+   "rank": 16,
+   "second_turbine": "NE",
+   "spacing_D": 3,
+   "metres": 24.0,
+   "wake_loss_%_base": 0.54,
+   "wake_loss_%_worst": 0.61,
+   "extra_shadow_loss_%": 0.0,
+   "total_kwh_year_base": 12160.35,
+   "allowed": "no",
+   "mean_rank_8_cases": NaN,
+   "worst_rank": NaN
+  },
+  {
+   "rank": 17,
+   "second_turbine": "E",
+   "spacing_D": 3,
+   "metres": 24.0,
+   "wake_loss_%_base": 25.35,
+   "wake_loss_%_worst": 25.35,
+   "extra_shadow_loss_%": 0.09,
+   "total_kwh_year_base": 11602.16,
+   "allowed": "no",
+   "mean_rank_8_cases": NaN,
+   "worst_rank": NaN
+  },
+  {
+   "rank": 18,
+   "second_turbine": "SE",
+   "spacing_D": 3,
+   "metres": 24.0,
+   "wake_loss_%_base": 3.0,
+   "wake_loss_%_worst": 3.27,
+   "extra_shadow_loss_%": 2.81,
+   "total_kwh_year_base": 11826.24,
+   "allowed": "no",
+   "mean_rank_8_cases": NaN,
+   "worst_rank": NaN
+  },
+  {
+   "rank": 19,
+   "second_turbine": "S",
+   "spacing_D": 3,
+   "metres": 24.0,
+   "wake_loss_%_base": 0.49,
+   "wake_loss_%_worst": 0.53,
+   "extra_shadow_loss_%": 5.9,
+   "total_kwh_year_base": 11573.53,
+   "allowed": "no",
+   "mean_rank_8_cases": NaN,
+   "worst_rank": NaN
+  },
+  {
+   "rank": 20,
+   "second_turbine": "SW",
+   "spacing_D": 3,
+   "metres": 24.0,
+   "wake_loss_%_base": 0.54,
+   "wake_loss_%_worst": 0.61,
+   "extra_shadow_loss_%": 2.63,
+   "total_kwh_year_base": 11898.58,
+   "allowed": "no",
+   "mean_rank_8_cases": NaN,
+   "worst_rank": NaN
+  },
+  {
+   "rank": 21,
+   "second_turbine": "W",
+   "spacing_D": 3,
+   "metres": 24.0,
+   "wake_loss_%_base": 25.35,
+   "wake_loss_%_worst": 25.35,
+   "extra_shadow_loss_%": 0.24,
+   "total_kwh_year_base": 11587.27,
+   "allowed": "no",
+   "mean_rank_8_cases": NaN,
+   "worst_rank": NaN
+  },
+  {
+   "rank": 22,
+   "second_turbine": "NW",
+   "spacing_D": 3,
+   "metres": 24.0,
+   "wake_loss_%_base": 3.0,
+   "wake_loss_%_worst": 3.27,
+   "extra_shadow_loss_%": 0.0,
+   "total_kwh_year_base": 12105.85,
+   "allowed": "no",
+   "mean_rank_8_cases": NaN,
+   "worst_rank": NaN
+  },
+  {
+   "rank": 23,
+   "second_turbine": "SE",
+   "spacing_D": 5,
+   "metres": 40.0,
+   "wake_loss_%_base": 1.46,
+   "wake_loss_%_worst": 1.64,
+   "extra_shadow_loss_%": 1.14,
+   "total_kwh_year_base": 12026.21,
+   "allowed": "no",
+   "mean_rank_8_cases": NaN,
+   "worst_rank": NaN
+  },
+  {
+   "rank": 24,
+   "second_turbine": "SW",
+   "spacing_D": 5,
+   "metres": 40.0,
+   "wake_loss_%_base": 0.33,
+   "wake_loss_%_worst": 0.36,
+   "extra_shadow_loss_%": 1.2,
+   "total_kwh_year_base": 12045.16,
+   "allowed": "no",
+   "mean_rank_8_cases": NaN,
+   "worst_rank": NaN
+  }
+ ],
+ "note": "positions around one station, not different sites"
+}

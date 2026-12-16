@@ -288,3 +288,18 @@ def fit_lstm(seq_tr, now_tr, y_tr, units, lr, epochs, seed, seq_val=None, now_va
                  shuffle=True, verbose=0, callbacks=cb)
     best_epoch = int(np.argmin(hist.history["val_loss"]) + 1) if val is not None else epochs
     return m, best_epoch
+
+
+# ---------------------------------------------------------------- step 12: MLP
+def make_mlp(seed: int):
+    """Small feed-forward network and its grid. Training length is fixed, since
+    sklearn's early stopping would hold out random rows of a time series."""
+    from sklearn.compose import TransformedTargetRegressor
+    from sklearn.neural_network import MLPRegressor
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    net = MLPRegressor(random_state=seed, early_stopping=False, batch_size=128, tol=0, n_iter_no_change=10_000)
+    est = TransformedTargetRegressor(regressor=make_pipeline(StandardScaler(), net), transformer=StandardScaler())
+    p = "regressor__mlpregressor__"
+    return est, {p + "hidden_layer_sizes": [(32,), (64, 32)], p + "alpha": [0.01, 1.0], p + "max_iter": [20, 60]}

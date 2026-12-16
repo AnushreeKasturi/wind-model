@@ -1,0 +1,80 @@
+
+=== Rules (assumed) ===
+panels_kw: 7.0
+turbine_kw: 4.7
+panel_gaps_m: [5, 10, 15, 20, 30]
+max_shadow_loss_%: 1.0
+max_wind_share_%: 15.0
+turbine_spacing_D: [3, 5, 8]
+min_spacing_D: 5
+Every position sees the same wind and sun (one station), so this ranks positions around this site, not different sites.
+
+=== Panel positions ranked: allowed first, then least worst-case shadow loss (to 0.1%), then shortest gap (cable) ===
+   panels_on_side  gap_m  shadow_loss_%  wind_from_that_side_%  panel_kwh_year                       allowed
+1               S     10           0.00                   2.68         9958.93                           yes
+2              SW     15           0.00                   2.08         9958.93                           yes
+3               S     15           0.00                   2.68         9958.93                           yes
+4              SW     20           0.00                   2.08         9958.93                           yes
+5               S     20           0.00                   2.68         9958.93                           yes
+6              SW     30           0.00                   2.08         9958.93                           yes
+7               N     30           0.00                   2.68         9958.93                           yes
+8               S     30           0.00                   2.68         9958.93                           yes
+9               N     20           0.12                   2.68         9947.08                           yes
+10             NE     30           0.36                   2.08         9922.83                           yes
+11             SW     10           0.46                   2.08         9913.02                           yes
+12             SE     15           0.00                  16.02         9958.93          no: blocks wind side
+13             SE     20           0.00                  16.02         9958.93          no: blocks wind side
+14             SE     30           0.00                  16.02         9958.93          no: blocks wind side
+15             NW     30           0.20                  16.02         9938.63          no: blocks wind side
+16              E     30           0.32                  87.66         9927.49          no: blocks wind side
+17              W     30           0.33                  87.66         9925.70          no: blocks wind side
+18             SE     10           0.37                  16.02         9922.36          no: blocks wind side
+19              E     20           0.82                  87.66         9877.60          no: blocks wind side
+20              W     20           0.89                  87.66         9869.88          no: blocks wind side
+21              S      5           1.23                   2.68         9836.50                    no: shadow
+22              E     15           1.35                  87.66         9824.42  no: shadow, blocks wind side
+23              W     15           1.50                  87.66         9809.24  no: shadow, blocks wind side
+24             NE     20           1.53                   2.08         9806.62                    no: shadow
+25             NW     20           1.46                  16.02         9813.21  no: shadow, blocks wind side
+26              N     15           1.60                   2.68         9799.62                    no: shadow
+27             SE      5           2.25                  16.02         9735.09  no: shadow, blocks wind side
+28              E     10           2.45                  87.66         9715.00  no: shadow, blocks wind side
+29             SW      5           2.50                   2.08         9709.67                    no: shadow
+30              W     10           2.74                  87.66         9685.74  no: shadow, blocks wind side
+31             NE     15           3.10                   2.08         9649.71                    no: shadow
+32             NW     15           3.42                  16.02         9618.32  no: shadow, blocks wind side
+33              E      5           4.28                  87.66         9532.71  no: shadow, blocks wind side
+34              W      5           4.74                  87.66         9486.93  no: shadow, blocks wind side
+35             NE     10           4.70                   2.08         9491.03                    no: shadow
+36              N     10           4.79                   2.68         9482.34                    no: shadow
+37             NW     10           5.15                  16.02         9446.11  no: shadow, blocks wind side
+38             NE      5           6.69                   2.08         9292.95                    no: shadow
+39              N      5           7.04                   2.68         9257.58                    no: shadow
+40             NW      5           7.18                  16.02         9243.98  no: shadow, blocks wind side
+
+=== Second turbine positions ranked, panels S of the first at 10 m (8 cases: sensor height, shear, vane corrected or as logged) ===
+   second_turbine  spacing_D  metres  wake_loss_%_base  wake_loss_%_worst  extra_shadow_loss_%  total_kwh_year_base allowed  mean_rank_8_cases  worst_rank
+1               N          8    64.0              0.07               0.07                 0.00             12170.64     yes               1.50         1.5
+2               S          8    64.0              0.07               0.07                 0.00             12170.64     yes               1.50         1.5
+3               N          5    40.0              0.17               0.18                 0.00             12168.38     yes               3.50         3.5
+4               S          5    40.0              0.17               0.18                 0.00             12168.38     yes               3.50         3.5
+5              NE          8    64.0              0.19               0.20                 0.00             12167.96     yes               5.00         5.0
+6              NE          5    40.0              0.33               0.36                 0.00             12164.88     yes               6.25         7.0
+7              SW          8    64.0              0.19               0.20                 0.10             12157.68     yes               6.75         7.0
+8              NW          8    64.0              0.77               0.86                 0.00             12155.28     yes               8.00         8.0
+9              SE          8    64.0              0.77               0.86                 0.04             12151.68     yes               9.00         9.0
+10             NW          5    40.0              1.46               1.64                 0.00             12139.82     yes              10.00        10.0
+11              W          8    64.0             10.01              10.01                 0.02             11948.62     yes              11.00        11.0
+12              E          8    64.0             10.01              10.01                 0.03             11947.81     yes              12.00        12.0
+13              E          5    40.0             17.08              17.08                 0.16             11778.52     yes              13.00        13.0
+14              W          5    40.0             17.08              17.08                 0.16             11778.30     yes              14.00        14.0
+15              N          3    24.0              0.49               0.53                 0.00             12161.45      no                NaN         NaN
+16             NE          3    24.0              0.54               0.61                 0.00             12160.35      no                NaN         NaN
+17              E          3    24.0             25.35              25.35                 0.09             11602.16      no                NaN         NaN
+18             SE          3    24.0              3.00               3.27                 2.81             11826.24      no                NaN         NaN
+19              S          3    24.0              0.49               0.53                 5.90             11573.53      no                NaN         NaN
+20             SW          3    24.0              0.54               0.61                 2.63             11898.58      no                NaN         NaN
+21              W          3    24.0             25.35              25.35                 0.24             11587.27      no                NaN         NaN
+22             NW          3    24.0              3.00               3.27                 0.00             12105.85      no                NaN         NaN
+23             SE          5    40.0              1.46               1.64                 1.14             12026.21      no                NaN         NaN
+24             SW          5    40.0              0.33               0.36                 1.20             12045.16      no                NaN         NaN

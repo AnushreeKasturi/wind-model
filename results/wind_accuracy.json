@@ -7,13 +7,13 @@
   "models": [
     {
       "model": "RandomForest",
-      "within_10pct_or_5kwh": 72.75,
-      "within_25pct_or_10kwh": 84.38,
+      "within_10pct_or_5kwh": 72.09,
+      "within_25pct_or_10kwh": 83.86,
       "within_50pct_or_20kwh": 93.84,
-      "produce_or_not_correct": 91.23,
-      "producing_steps_within_25pct": 36.29,
+      "produce_or_not_correct": 90.87,
+      "producing_steps_within_25pct": 33.33,
       "r2": 0.8,
-      "total_energy_accuracy": 93.48,
+      "total_energy_accuracy": 93.74,
       "weeks_total_within_20pct": 5
     },
     {
@@ -29,14 +29,25 @@
     },
     {
       "model": "LSTM",
-      "within_10pct_or_5kwh": 51.85,
-      "within_25pct_or_10kwh": 71.6,
-      "within_50pct_or_20kwh": 89.53,
-      "produce_or_not_correct": 70.08,
-      "producing_steps_within_25pct": 31.19,
-      "r2": 0.78,
-      "total_energy_accuracy": 97.11,
+      "within_10pct_or_5kwh": 51.7,
+      "within_25pct_or_10kwh": 71.03,
+      "within_50pct_or_20kwh": 89.75,
+      "produce_or_not_correct": 70.12,
+      "producing_steps_within_25pct": 30.68,
+      "r2": 0.77,
+      "total_energy_accuracy": 91.55,
       "weeks_total_within_20pct": 2
+    },
+    {
+      "model": "MLP",
+      "within_10pct_or_5kwh": 72.94,
+      "within_25pct_or_10kwh": 84.83,
+      "within_50pct_or_20kwh": 93.93,
+      "produce_or_not_correct": 90.35,
+      "producing_steps_within_25pct": 37.21,
+      "r2": 0.82,
+      "total_energy_accuracy": 99.74,
+      "weeks_total_within_20pct": 4
     },
     {
       "model": "SVR",
@@ -75,86 +86,6 @@
   "rose": [
     {
       "direction": "N",
-      "time_pct": 0.94,
-      "time_p05": 0.67,
-      "time_p95": 1.23,
-      "energy_pct": 0.0,
-      "energy_p05": 0.0,
-      "energy_p95": 0.0,
-      "energy_top_pct": 0.0
-    },
-    {
-      "direction": "NNE",
-      "time_pct": 1.98,
-      "time_p05": 1.31,
-      "time_p95": 2.72,
-      "energy_pct": 0.02,
-      "energy_p05": 0.0,
-      "energy_p95": 0.04,
-      "energy_top_pct": 0.0
-    },
-    {
-      "direction": "NE",
-      "time_pct": 2.75,
-      "time_p05": 1.92,
-      "time_p95": 3.63,
-      "energy_pct": 0.23,
-      "energy_p05": 0.12,
-      "energy_p95": 0.4,
-      "energy_top_pct": 0.0
-    },
-    {
-      "direction": "ENE",
-      "time_pct": 1.36,
-      "time_p05": 0.94,
-      "time_p95": 1.83,
-      "energy_pct": 0.32,
-      "energy_p05": 0.13,
-      "energy_p95": 0.6,
-      "energy_top_pct": 0.0
-    },
-    {
-      "direction": "E",
-      "time_pct": 16.02,
-      "time_p05": 10.18,
-      "time_p95": 22.54,
-      "energy_pct": 70.04,
-      "energy_p05": 56.91,
-      "energy_p95": 78.1,
-      "energy_top_pct": 100.0
-    },
-    {
-      "direction": "ESE",
-      "time_pct": 5.44,
-      "time_p05": 3.43,
-      "time_p95": 7.63,
-      "energy_pct": 13.71,
-      "energy_p05": 8.96,
-      "energy_p95": 19.01,
-      "energy_top_pct": 0.0
-    },
-    {
-      "direction": "SE",
-      "time_pct": 1.25,
-      "time_p05": 0.83,
-      "time_p95": 1.73,
-      "energy_pct": 1.26,
-      "energy_p05": 0.54,
-      "energy_p95": 2.2,
-      "energy_top_pct": 0.0
-    },
-    {
-      "direction": "SSE",
-      "time_pct": 2.43,
-      "time_p05": 1.5,
-      "time_p95": 3.58,
-      "energy_pct": 1.42,
-      "energy_p05": 0.54,
-      "energy_p95": 2.87,
-      "energy_top_pct": 0.0
-    },
-    {
-      "direction": "S",
       "time_pct": 0.87,
       "time_p05": 0.56,
       "time_p95": 1.26,
@@ -164,7 +95,7 @@
       "energy_top_pct": 0.0
     },
     {
-      "direction": "SSW",
+      "direction": "NNE",
       "time_pct": 1.07,
       "time_p05": 0.73,
       "time_p95": 1.42,
@@ -174,7 +105,7 @@
       "energy_top_pct": 0.0
     },
     {
-      "direction": "SW",
+      "direction": "NE",
       "time_pct": 2.21,
       "time_p05": 1.47,
       "time_p95": 3.04,
@@ -184,7 +115,7 @@
       "energy_top_pct": 0.0
     },
     {
-      "direction": "WSW",
+      "direction": "ENE",
       "time_pct": 2.18,
       "time_p05": 1.43,
       "time_p95": 3.04,
@@ -194,7 +125,7 @@
       "energy_top_pct": 0.0
     },
     {
-      "direction": "W",
+      "direction": "E",
       "time_pct": 14.25,
       "time_p05": 10.84,
       "time_p95": 17.75,
@@ -204,7 +135,7 @@
       "energy_top_pct": 0.0
     },
     {
-      "direction": "WNW",
+      "direction": "ESE",
       "time_pct": 8.32,
       "time_p05": 6.58,
       "time_p95": 10.05,
@@ -214,7 +145,7 @@
       "energy_top_pct": 0.0
     },
     {
-      "direction": "NW",
+      "direction": "SE",
       "time_pct": 25.29,
       "time_p05": 20.89,
       "time_p95": 29.55,
@@ -224,7 +155,7 @@
       "energy_top_pct": 0.0
     },
     {
-      "direction": "NNW",
+      "direction": "SSE",
       "time_pct": 13.63,
       "time_p05": 10.43,
       "time_p95": 16.98,
@@ -232,47 +163,127 @@
       "energy_p05": 0.81,
       "energy_p95": 3.52,
       "energy_top_pct": 0.0
+    },
+    {
+      "direction": "S",
+      "time_pct": 0.94,
+      "time_p05": 0.67,
+      "time_p95": 1.23,
+      "energy_pct": 0.0,
+      "energy_p05": 0.0,
+      "energy_p95": 0.0,
+      "energy_top_pct": 0.0
+    },
+    {
+      "direction": "SSW",
+      "time_pct": 1.98,
+      "time_p05": 1.31,
+      "time_p95": 2.72,
+      "energy_pct": 0.02,
+      "energy_p05": 0.0,
+      "energy_p95": 0.04,
+      "energy_top_pct": 0.0
+    },
+    {
+      "direction": "SW",
+      "time_pct": 2.75,
+      "time_p05": 1.92,
+      "time_p95": 3.63,
+      "energy_pct": 0.23,
+      "energy_p05": 0.12,
+      "energy_p95": 0.4,
+      "energy_top_pct": 0.0
+    },
+    {
+      "direction": "WSW",
+      "time_pct": 1.36,
+      "time_p05": 0.94,
+      "time_p95": 1.83,
+      "energy_pct": 0.32,
+      "energy_p05": 0.13,
+      "energy_p95": 0.6,
+      "energy_top_pct": 0.0
+    },
+    {
+      "direction": "W",
+      "time_pct": 16.02,
+      "time_p05": 10.18,
+      "time_p95": 22.54,
+      "energy_pct": 70.04,
+      "energy_p05": 56.91,
+      "energy_p95": 78.1,
+      "energy_top_pct": 100.0
+    },
+    {
+      "direction": "WNW",
+      "time_pct": 5.44,
+      "time_p05": 3.43,
+      "time_p95": 7.63,
+      "energy_pct": 13.71,
+      "energy_p05": 8.96,
+      "energy_p95": 19.01,
+      "energy_top_pct": 0.0
+    },
+    {
+      "direction": "NW",
+      "time_pct": 1.25,
+      "time_p05": 0.83,
+      "time_p95": 1.73,
+      "energy_pct": 1.26,
+      "energy_p05": 0.54,
+      "energy_p95": 2.2,
+      "energy_top_pct": 0.0
+    },
+    {
+      "direction": "NNW",
+      "time_pct": 2.43,
+      "time_p05": 1.5,
+      "time_p95": 3.58,
+      "energy_pct": 1.42,
+      "energy_p05": 0.54,
+      "energy_p95": 2.87,
+      "energy_top_pct": 0.0
     }
   ],
   "halves": {
     "Jul 2024 - Feb 2025": {
-      "N": 0.0,
-      "NNE": 0.02,
-      "NE": 0.07,
-      "ENE": 0.41,
-      "E": 77.86,
-      "ESE": 12.48,
-      "SE": 0.63,
-      "SSE": 0.75,
-      "S": 0.11,
-      "SSW": 0.13,
-      "SW": 1.06,
-      "WSW": 0.2,
-      "W": 3.93,
-      "WNW": 0.53,
-      "NW": 1.6,
-      "NNW": 0.22
+      "N": 0.11,
+      "NNE": 0.13,
+      "NE": 1.06,
+      "ENE": 0.2,
+      "E": 3.93,
+      "ESE": 0.53,
+      "SE": 1.6,
+      "SSE": 0.22,
+      "S": 0.0,
+      "SSW": 0.02,
+      "SW": 0.07,
+      "WSW": 0.41,
+      "W": 77.86,
+      "WNW": 12.48,
+      "NW": 0.63,
+      "NNW": 0.75
     },
     "Nov 2023 - Jun 2024": {
-      "N": 0.0,
-      "NNE": 0.01,
-      "NE": 0.33,
-      "ENE": 0.26,
-      "E": 64.65,
-      "ESE": 14.56,
-      "SE": 1.69,
-      "SSE": 1.88,
-      "S": 1.05,
-      "SSW": 1.34,
-      "SW": 0.84,
-      "WSW": 0.06,
-      "W": 3.82,
-      "WNW": 1.02,
-      "NW": 5.71,
-      "NNW": 2.78
+      "N": 1.05,
+      "NNE": 1.34,
+      "NE": 0.84,
+      "ENE": 0.06,
+      "E": 3.82,
+      "ESE": 1.02,
+      "SE": 5.71,
+      "SSE": 2.78,
+      "S": 0.0,
+      "SSW": 0.01,
+      "SW": 0.33,
+      "WSW": 0.26,
+      "W": 64.65,
+      "WNW": 14.56,
+      "NW": 1.69,
+      "NNW": 1.88
     }
   },
-  "e_share_range_over_assumptions": [
+  "top_share_range_over_assumptions": [
     54.6,
     70.0
   ],

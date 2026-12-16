@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from scipy import stats
+from scipy import optimize, special, stats
 from scipy.special import gamma as G
 
 R_D = 287.05        # J/(kg K), specific gas constant of dry air
@@ -113,8 +113,9 @@ def build_step_features(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     out["ts_logged"] = df["ts_date_time"]  # uncorrected clock, kept for the step-4 split
     out["wind_speed"] = df["Wind Speed"]
     out["gust_speed"] = df["Hi Speed"]
-    out["wind_dir_deg"] = df["Wind Dir"]
-    out["sector"] = sector_of(df["Wind Dir"], n)
+    out["wind_dir_logged_deg"] = df["Wind Dir"]
+    out["wind_dir_deg"] = (df["Wind Dir"] + cfg["vane_turn_deg"]) % 360  # vane mounted backwards, see step 13
+    out["sector"] = sector_of(out["wind_dir_deg"], n)
     out["calm"] = df["Wind Speed"].eq(0)
     out["temp_c"] = df["Temp Out"]
     out["bar_sea_mmhg"] = df["Bar"]
@@ -255,3 +256,40 @@ def weibull_sector_energy(sector_stats: pd.DataFrame, cfg: dict, rho: float, n_s
     out["weibull_energy_kwh"] = (sector_stats["frequency_%"] / 100 * n_steps * cfg["step_hours"]
                                  * out["mean_power_kw"])
     return out
+
+
+# ---------------------------------------------------------------- step 12: von Mises
+def _vm_bins(params: np.ndarray, k: int, n_sectors: int) -> np.ndarray:
+    """Probability of each direction sector under a mixture of k von Mises curves."""
+    mu, kappa = params[:k], np.exp(np.clip(params[k:2 * k], -4, 5))
+    w = np.exp(np.append(params[2 * k:], 0.0))
+    w = w / w.sum()
+    width = 2 * np.pi / n_sectors
+    sub = (np.arange(n_sectors)[:, None] + (np.arange(9) - 4) / 9) * width
+    p = sum(wi * np.exp(ki * (np.cos(sub - m) - 1)) / (2 * np.pi * special.ive(0, ki))
+            for m, ki, wi in zip(mu, kappa, w)).mean(axis=1)
+    return p / p.sum()
+
+
+def fit_von_mises(weight: np.ndarray, k: int, seed: int, starts: int = 12) -> np.ndarray:
+    """Maximum-likelihood mixture of k von Mises curves for directions logged in
+    equal sectors; `weight` is the count (or energy) per sector."""
+    n, share = len(weight), weight / weight.sum()
+    rng = np.random.default_rng(seed)
+    loss = lambda q: -float(np.sum(share * np.log(_vm_bins(q, k, n) + 1e-12)))
+    best = None
+    for s in range(starts):
+        mu = (np.argsort(share)[::-1][:k] if s == 0 else rng.choice(n, k, replace=False, p=share * 0.9 + 0.1 / n)) * 2 * np.pi / n
+        r = optimize.minimize(loss, np.concatenate([mu, rng.uniform(0, 2.5, k), np.zeros(k - 1)]), method="L-BFGS-B")
+        if best is None or r.fun < best.fun:
+            best = r
+    return best.x
+
+
+def von_mises_table(params: np.ndarray, k: int) -> pd.DataFrame:
+    """Readable peaks: centre, spread and share of each curve, largest first."""
+    kappa = np.exp(np.clip(params[k:2 * k], -4, 5))
+    w = np.exp(np.append(params[2 * k:], 0.0))
+    spread = np.degrees(np.sqrt(-2 * np.log(special.ive(1, kappa) / special.ive(0, kappa))))
+    return (pd.DataFrame({"centre_deg": np.degrees(params[:k]) % 360, "kappa": kappa, "spread_deg": spread,
+                          "share_%": 100 * w / w.sum()}).sort_values("share_%", ascending=False).reset_index(drop=True))

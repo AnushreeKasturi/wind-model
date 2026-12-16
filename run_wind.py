@@ -39,6 +39,9 @@ CONFIG = {
     # 16 sectors = native resolution of the 16-point compass labels.
     "n_sectors": 16,
     # Bar is sea-level-reduced (mmHg); corrected back to station pressure.
+    # The vane is mounted backwards: step 13 compares it with ERA5 and NASA POWER.
+    # Added to every logged direction; the logged value is kept beside it.
+    "vane_turn_deg": 180.0,
     "site_elevation_m": 900.0,  # approximate ground elevation of the site
     "gust_sample_s": 2.5,       # Davis ISS wind update interval
     "ti_min_speed": 3.0,        # m/s, TI only computed at or above this speed
@@ -116,6 +119,19 @@ def step1() -> None:
                                "Wind Speed", "Temp Out", "Bar"]]
     report.append(show(f"Flagged rows ({len(bad)})", bad.to_string(index=False) if len(bad) else "none"))
     report.append(show("Wind Samp (samples per 30-min record)", V.wind_samp_summary(df)))
+    trend, hits = V.trend_checks(df, "ts_corrected", 1.0)
+    report.append(show("Trend checks: sudden jumps and stuck sensors (flag only, values kept)", trend.to_string(index=False)))
+    if len(hits):
+        ev = hits.assign(day=hits["time"].dt.date).groupby(["check", "day"]).agg(rows=("time", "size"), first=("time", "min"),
+                                                                                 largest=("value", lambda v: v.loc[v.abs().idxmax()]))
+        report.append(show("   Days flagged", ev))
+        # A stuck vane would freeze the gust direction too, so compare the two.
+        stuck = df["ts_corrected"].isin(hits.loc[hits["check"].str.startswith("wind direction"), "time"])
+        east = (df["Wind Dir"] == 90) & (df["Wind Speed"] > 2)
+        cmp = pd.DataFrame({name: 100 * df.loc[m, "Hi Dir label"].astype("string").value_counts(normalize=True)
+                            for name, m in [("long steady runs", stuck), ("other east wind > 2 m/s", east & ~stuck)]})
+        report.append(show("   Was the vane stuck? Gust direction (% of rows) while the mean direction is E",
+                           cmp.fillna(0).sort_values("long steady runs", ascending=False).head(6).round(1)))
 
     for ts in ["ts_datetime", "ts_date_time", "ts_corrected"]:
         report.append(show(f"Monthly coverage using {ts}", V.monthly_coverage(df, ts)))
@@ -319,7 +335,7 @@ def step4() -> None:
 
     report.append(show("Why this split", (
         "The brief asked for the 2024 blocks as test. The record has only 5 contiguous blocks, and 2024 holds "
-        "most of the rows and nearly all the energy, so training would never see the easterly monsoon "
+        "most of the rows and nearly all the energy, so training would never see the westerly monsoon "
         "regime. Agreed instead (user decision): cut each block into calendar "
         f"weeks (Mon-Sun; fragments < 1 day merged into a neighbour), hold out every {CONFIG['test_every']}th "
         f"week in time order starting at week {CONFIG['test_offset']} (deterministic, no shuffling), and purge "
@@ -477,8 +493,7 @@ def step6() -> None:
     n = CONFIG["n_sectors"]
     labels = F.sector_labels(n)
     models = ["Weibull baseline", "Persistence (extra)", "SVR", "RandomForest", "XGBoost"]
-    if "LSTM" in preds.columns:
-        models.append("LSTM")
+    models += [m for m in ("LSTM", "MLP") if m in preds.columns]
 
     t = E.metrics_table(preds, models, labels)
     t.to_csv(RESULTS / "wind_metrics.csv", index=False)
@@ -522,8 +537,8 @@ def step6() -> None:
         "turbine's capacity factor is ~2%. Percentage errors in sectors with tiny energy are unstable.\n"
         "* Energy rests on ASSUMPTIONS: 10 m sensor height, 80 m hub, alpha = 1/7, generic 1.5 MW curve "
         "(PLACEHOLDER), site elevation 900 m. Change any of them and every energy figure changes.\n"
-        "* Direction: the E-in-monsoon / NW-in-winter pattern is the reverse of Bengaluru climatology; "
-        "the vane alignment is unverified. If it is off, the rose is rotated.\n"
+        f"* Direction: logged directions are turned {CONFIG['vane_turn_deg']:g} deg because the vane is mounted backwards "
+        "(step 13). The remaining alignment is uncertain by about 20 deg, roughly one sector.\n"
         "* Models are short-term (30-min-ahead) forecasts from past wind; they are not a climatology and "
         "do not by themselves give a long-term energy rose.")))
     report.append(show("Saved", "results/wind_metrics.csv (git-ignored by *.csv)\nresults/wind_metrics.txt "
@@ -567,8 +582,8 @@ def step7() -> None:
             "energy_MWh_record": total / 1000,
             "energy_MWh_per_year": total / 1000 / hours * 8760,
             "capacity_factor_%": 100 * total / (pc["rated_kw"] * hours),
-            "E_sector_share_%": 100 * by_sec.get(4, 0) / by_sec.sum(),
-            "ESE_sector_share_%": 100 * by_sec.get(5, 0) / by_sec.sum(),
+            "W_sector_share_%": 100 * by_sec.get(12, 0) / by_sec.sum(),
+            "WNW_sector_share_%": 100 * by_sec.get(13, 0) / by_sec.sum(),
         }
 
         # model comparison on this scenario's target, same split, step-5 settings (not retuned)
@@ -609,7 +624,7 @@ def step7() -> None:
         "left out for run time), scored on the same 10 test weeks. Site elevation is not varied: "
         "+-50 m changes density by ~0.6% and energy by <1%.")))
     report.append(show("Energy under each scenario", t[key + ["mean_hub_speed", "above_cut_in_%", "zero_energy_%",
-                       "energy_MWh_per_year", "capacity_factor_%", "E_sector_share_%", "ESE_sector_share_%"]]
+                       "energy_MWh_per_year", "capacity_factor_%", "W_sector_share_%", "WNW_sector_share_%"]]
                        .round(2).to_string(index=False)))
     report.append(show("Model comparison under each scenario (test weeks)", t[key[:3] + [
         "nRMSE_Weibull_%", "nRMSE_Persistence_%", "nRMSE_RandomForest_%", "nRMSE_XGBoost_%", "best_model",
@@ -617,7 +632,7 @@ def step7() -> None:
         "total_err_RandomForest_%", "total_err_XGBoost_%"]].round(2).to_string(index=False)))
     rng = t.groupby("turbine").agg(cf_min=("capacity_factor_%", "min"), cf_max=("capacity_factor_%", "max"),
                                     mwh_min=("energy_MWh_per_year", "min"), mwh_max=("energy_MWh_per_year", "max"),
-                                    E_share_min=("E_sector_share_%", "min"), E_share_max=("E_sector_share_%", "max"))
+                                    W_share_min=("W_sector_share_%", "min"), W_share_max=("W_sector_share_%", "max"))
     report.append(show("Ranges across sensor height and shear, per turbine", rng.round(2)))
 
     import matplotlib
@@ -753,7 +768,7 @@ def step9() -> None:
                  "elevation_m_assumed": CONFIG["site_elevation_m"]},
         "period": f"{feat.index.min()} to {feat.index.max()} (interval-end stamps, 5 blocks, 74.8% of 30-min slots)",
         "n_sectors": n, "sector_width_deg": 360 / n, "sector_0_centred_on": "north",
-        "direction_convention": "direction the wind blows FROM, as logged by the station vane",
+        "direction_convention": f"direction the wind blows FROM; logged value + {CONFIG['vane_turn_deg']:g} deg (vane mounted backwards, step 13)",
         "assumptions": {
             "sensor_height_m": f"{CONFIG['sensor_height_m']:g} (ASSUMED)",
             "hub_height_m": f"{CONFIG['hub_height_m']:g} (PLACEHOLDER)",
@@ -775,8 +790,8 @@ def step9() -> None:
             "single site, single sensor, short record with one partial monsoon (Aug 2024 missing)",
             "very low wind: mean 2.4 m/s at the sensor",
             "energy depends on placeholder sensor height, hub height, shear and turbine (see step 7)",
-            "vane alignment unverified: E in monsoon / NW in winter is the reverse of Bengaluru climatology; "
-            "if the vane is ~180 deg off, rotate the rose",
+            "logged directions turned 180 deg after comparison with ERA5 and NASA POWER; remaining alignment "
+            "uncertainty about 20 deg (one sector)",
         ],
         "sectors": out.reset_index().to_dict(orient="records"),
     }
@@ -793,7 +808,7 @@ def step11() -> None:
 
     report = []
     preds = pd.read_parquet(ROOT / "features/wind_test_predictions.parquet")
-    models = [m for m in ["RandomForest", "XGBoost", "LSTM", "SVR", "Persistence (extra)", "Weibull baseline"]
+    models = [m for m in ["RandomForest", "XGBoost", "LSTM", "MLP", "SVR", "Persistence (extra)", "Weibull baseline"]
               if m in preds.columns]
     acc = E.accuracy_summary(preds, models)
     report.append(show(f"How often the forecast is close (test: {acc.attrs['n_steps']} half-hours in "
@@ -824,8 +839,8 @@ def step11() -> None:
         "models": acc.round(2).reset_index().to_dict(orient="records"),
         "rose": rose.round(2).to_dict(orient="records"),
         "halves": {c: halves[c].round(2).to_dict() for c in halves.columns},
-        "e_share_range_over_assumptions": (
-            [round(float(sens["E_sector_share_%"].min()), 1), round(float(sens["E_sector_share_%"].max()), 1)]
+        "top_share_range_over_assumptions": (
+            [round(float(sens["W_sector_share_%"].min()), 1), round(float(sens["W_sector_share_%"].max()), 1)]
             if sens is not None else None),
         "definitions": {
             "within_X": "|predicted - measured| <= max(X% of measured, a small kWh floor), per half-hour",
@@ -877,13 +892,214 @@ def step10() -> None:
     show("Web calculator data refreshed", f"{len(data['rec'])} cells, {len(blob)} bytes -> web/index.html")
 
 
+def step12() -> None:
+    """MLP on the same inputs, split and CV as step 5; von Mises wind directions."""
+    import warnings
+    import joblib
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from sklearn.exceptions import ConvergenceWarning
+    warnings.filterwarnings("ignore", category=ConvergenceWarning)
+
+    report = []
+    feat, tgt, split, X, y, _ = load_step5_frame()
+    tr, te = (split["role"] == "train").to_numpy(), (split["role"] == "test").to_numpy()
+    folds = M.blocked_cv_folds(split["sub_block"][tr], split["role"][tr], CONFIG["cv_folds"], CONFIG["buffer_steps"])
+    est, grid = M.make_mlp(SEED)
+    model, best, rmse, cv = M.tune_and_fit("MLP", est, grid, X[tr], y[tr], folds, SEED)
+    joblib.dump(model, ROOT / "models/mlp.pkl")
+    cv["RMSE"] = -cv["mean_test_score"]
+    report.append(show("MLP: blocked CV on training weeks (RMSE kWh)", cv.assign(
+        params=cv["params"].map(lambda p: {k.split("__")[-1]: v for k, v in p.items()}))[["params", "RMSE", "std_test_score"]]
+        .sort_values("RMSE").round(2).to_string(index=False)))
+    report.append(show("   Other models' CV scores", (RESULTS / "step5_cv_scores.txt").read_text(encoding="utf-8")))
+    preds = pd.read_parquet(ROOT / "features/wind_test_predictions.parquet")
+    preds["MLP"] = pd.Series(clip_energy(model.predict(X[te])), index=X.index[te]).reindex(preds.index).to_numpy()
+    preds.to_parquet(ROOT / "features/wind_test_predictions.parquet")
+    names = ["Weibull baseline", "Persistence (extra)", "SVR", "RandomForest", "XGBoost", "LSTM", "MLP"]
+    e = preds[names].sub(preds["y_true"], axis=0)
+    report.append(show("Test weeks", pd.DataFrame({"RMSE_kwh": (e ** 2).mean() ** 0.5, "MAE_kwh": e.abs().mean(),
+                                                   "r2": 1 - (e ** 2).sum() / ((preds["y_true"] - preds["y_true"].mean()) ** 2).sum(),
+                                                   "total_err_%": 100 * e.sum() / preds["y_true"].sum()}).round(3)))
+
+    # Is the MLP really better than the forest? Same folds, several seeds, and weeks resampled.
+    from sklearn.base import clone
+    def fold_rmse(m):
+        out = []
+        for a, b in folds:
+            f_ = clone(m).fit(X[tr].iloc[a], y[tr].iloc[a])
+            out.append(float(np.sqrt(np.mean((clip_energy(f_.predict(X[tr].iloc[b])) - y[tr].to_numpy()[b]) ** 2))))
+        return out
+    cvs = {"RandomForest": fold_rmse(joblib.load(ROOT / "models/randomforest.pkl")),
+           "XGBoost": fold_rmse(joblib.load(ROOT / "models/xgboost.pkl"))}
+    for s_ in range(SEED, SEED + 5):
+        cvs[f"MLP seed {s_}"] = fold_rmse(clone(model).set_params(regressor__mlpregressor__random_state=s_))
+    cvs = pd.DataFrame(cvs, index=[f"fold {i + 1}" for i in range(len(folds))]).T
+    cvs.insert(0, "mean", cvs.mean(axis=1))
+    report.append(show("Same training folds, RMSE kWh (predictions clipped the same way)", cvs.round(2)))
+    wk = (preds[["MLP", "RandomForest"]].sub(preds["y_true"], axis=0) ** 2).groupby(preds["sub_block"]).agg(["sum", "size"])
+    sq = np.stack([wk["MLP"]["sum"], wk["RandomForest"]["sum"], wk["MLP"]["size"]], axis=1).astype(float)
+    pick = np.random.default_rng(SEED).integers(0, len(sq), (2000, len(sq)))
+    t_ = sq[pick].sum(axis=1)
+    gap = np.sqrt(t_[:, 0] / t_[:, 2]) - np.sqrt(t_[:, 1] / t_[:, 2])
+    report.append(show("Test weeks resampled 2000x: MLP RMSE minus random forest RMSE (kWh)",
+                       f"90% range {np.percentile(gap, 5):.2f} to {np.percentile(gap, 95):.2f}; MLP better in {100 * (gap < 0).mean():.0f}% of resamples"))
+
+    # von Mises: number of curves chosen on held-out training weeks, then fitted to the whole record
+    n = CONFIG["n_sectors"]
+    feat = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    split = pd.read_parquet(ROOT / "features/wind_split.parquet")
+    blow = (feat["sector"].notna() & (feat["wind_speed"] > 0)).to_numpy()
+    sec = feat["sector"].fillna(-1).astype(int).to_numpy()
+    count = lambda m, w=None: np.bincount(sec[m & blow], weights=None if w is None else w[m & blow], minlength=n).astype(float)
+    fold = split["cv_fold"].to_numpy()
+    train = (split["role"] == "train").to_numpy()
+    rows = []
+    for k in range(1, 6):
+        ll = []
+        for f in range(CONFIG["cv_folds"]):
+            q = F.fit_von_mises(count(train & (fold != f)), k, SEED)
+            c = count(train & (fold == f))
+            ll.append(float(np.sum(c * np.log(F._vm_bins(q, k, n))) / c.sum()))
+        rows.append({"curves": k, "held_out_log_likelihood": np.mean(ll)})
+    ks = pd.DataFrame(rows).set_index("curves")
+    k = int(ks["held_out_log_likelihood"].idxmax())
+    report.append(show("von Mises mixture: how many curves? (held-out training weeks; higher is better)", ks.round(4)))
+    report.append(f"Evenly spread directions would score {-np.log(n):.4f}. Chosen: {k} curve(s).\n")
+    en = pd.read_parquet(ROOT / "features/wind_target.parquet")["energy_kwh"].fillna(0).to_numpy()
+    every = np.ones(len(feat), bool)
+    fits, fig = {}, plt.figure(figsize=(11, 5.2))
+    for i, (name, w) in enumerate([("time", None), ("energy", en)]):
+        c = count(every, w)
+        q = F.fit_von_mises(c, k, SEED)
+        p, share = F._vm_bins(q, k, n), c / c.sum()
+        fits[name] = F.von_mises_table(q, k)
+        report.append(show(f"Direction by {name}: fitted peaks (whole record)", fits[name].round(1)))
+        report.append(f"Largest gap between fit and data in any sector: {100 * np.abs(p - share).max():.1f} points of share\n")
+        ax = fig.add_subplot(1, 2, i + 1, projection="polar")
+        ax.bar(np.arange(n) * 2 * np.pi / n, 100 * share, width=0.36, color="#4C78A8", alpha=0.75, label="measured")
+        th = np.linspace(0, 2 * np.pi, 361)
+        fine = np.interp(th, np.arange(n + 1) * 2 * np.pi / n, 100 * np.append(p, p[0]))
+        ax.plot(th, fine, color="#F58518", lw=2.5, label="von Mises fit")
+        ax.set_theta_zero_location("N"); ax.set_theta_direction(-1)
+        ax.set_xticks(np.arange(0, n, 2) * 2 * np.pi / n, V.COMPASS_16[::2] if n == 16 else None)
+        ax.set_title(f"Share of {name} by direction (%)", pad=16)
+    fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncols=2, frameon=False)
+    fig.savefig(RESULTS / "figures/step12_von_mises.png", dpi=130, bbox_inches="tight")
+    report.append("Directions are logged in 16 steps of 22.5 deg, so the fit uses the probability of each step, not exact angles.\n"
+                  "A spread narrower than one step (about 11 deg) only means 'nearly all in one sector': kappa is capped at 148.\n"
+                  "Five curves was the most tried; four fit held-out weeks almost as well, so the small peaks are not firm.\n")
+    (RESULTS / "step12_mlp_von_mises_report.txt").write_text("".join(report), encoding="utf-8")
+
+
+def step13() -> None:
+    """Is the wind vane mounted the right way round? Compared with public weather
+    data for the same hours. A check only: nothing here is used for training."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    # Download once (no key needed), both for 12.894 N, 77.6757 E, 2023-11-28 to 2025-02-18, hourly, UTC:
+    #   data/raw/era5_wind.json   archive-api.open-meteo.com/v1/archive, models=era5, wind_speed_unit=ms,
+    #                             hourly=wind_speed_10m,wind_direction_10m
+    #   data/raw/power_wind.json  power.larc.nasa.gov/api/temporal/hourly/point, community=RE, WS10M,WD10M, time-standard=UTC
+    refs = V.load_reanalysis(DATA / "raw/era5_wind.json", DATA / "raw/power_wind.json")
+    c = pd.read_parquet(DATA / "clean/wind_clean.parquet").sort_values("ts_corrected").set_index("ts_corrected")
+    speed, direction = c["Wind Speed"].astype(float), c["Wind Dir"].astype(float)
+    report = ["Reference data are model-based averages over tens of km, so they can settle a reversed vane but not a few degrees.\n"]
+    rows, months = [], {}
+    rng = np.random.default_rng(SEED)
+    for name, ref in refs.items():
+        j = V.compare_direction(speed, direction, ref)
+        turn, agree = V.mean_angle(j["turn"])
+        wk = [g["turn"].to_numpy() for _, g in j.groupby(j.index.to_period("W"))]
+        bs = [V.mean_angle(np.concatenate([wk[i] for i in rng.integers(0, len(wk), len(wk))]))[0] for _ in range(1000)]
+        rows.append({"reference": name, "hours": len(j), "within_45_as_logged_%": 100 * (j["turn"].abs() <= 45).mean(),
+                     "within_45_if_turned_180_%": 100 * (np.abs(V.wrap(j["turn"] - 180)) <= 45).mean(),
+                     "best_turn_deg": turn, "p05": np.percentile(bs, 5), "p95": np.percentile(bs, 95), "agreement_0_to_1": agree,
+                     "speed_correlation": j["st_speed"].corr(j["ref_speed"])})
+        g = j.groupby(j.index.to_period("M"))
+        months[name] = pd.DataFrame({"hours": g.size(), "logged": g["st_dir"].apply(lambda q: V.mean_angle(q)[0]),
+                                     "reference": g["ref_dir"].apply(lambda q: V.mean_angle(q)[0]),
+                                     "turn_needed": g["turn"].apply(lambda q: V.mean_angle(q)[0]),
+                                     "agreement": g["turn"].apply(lambda q: V.mean_angle(q)[1])})
+        strong = j[(j["st_speed"] > 3) & (j["ref_speed"] > 3)]
+        rows[-1]["best_turn_strong_wind"] = V.mean_angle(strong["turn"])[0]
+    report.append(show("Logged wind direction against public weather data (hours with both above 1 m/s)", pd.DataFrame(rows).round(2).set_index("reference").T.to_string()))
+    for name, m in months.items():
+        report.append(show(f"By month, {name}: mean directions (deg) and the turn needed", m.round(2)))
+    a = refs["ERA5"].join(refs["NASA POWER"], rsuffix="_n").dropna()
+    a = a[(a["speed"] > 1) & (a["speed_n"] > 1)]
+    report.append(show("The two references against each other", f"mean difference {V.wrap(V.mean_angle(a['dir_n'] - a['dir'])[0]):.0f} deg, "
+                       f"within 45 deg {100 * (np.abs(V.wrap(a['dir_n'] - a['dir'])) <= 45).mean():.0f}% of hours"))
+    j = V.compare_direction(speed, direction, refs["ERA5"])
+    fig, ax = plt.subplots(1, 2, figsize=(12, 4.4))
+    ax[0].hist(j["turn"] % 360, bins=np.arange(0, 361, 10), color="#4C78A8")
+    ax[0].axvline(180, color="#F58518", lw=2, label="vane exactly backwards")
+    ax[0].set(xlabel="turn needed to match ERA5 (deg)", ylabel="hours", title="0 would mean the vane is right", xticks=range(0, 361, 45))
+    ax[0].legend(frameon=False)
+    m = months["ERA5"]
+    x = np.arange(len(m))
+    ax[1].plot(x, m["logged"], "o", color="#F58518", label="as logged")
+    ax[1].plot(x, (m["logged"] + 180) % 360, "o", color="#4C78A8", label="turned 180 deg")
+    ax[1].plot(x, m["reference"], "_", color="black", ms=16, mew=2, label="ERA5")
+    ax[1].set_xticks(x, [str(i) for i in m.index], rotation=60)
+    ax[1].set_yticks([0, 90, 180, 270, 360], ["N", "E", "S", "W", "N"])
+    ax[1].set(title="Mean wind direction by month", ylim=(-5, 365)); ax[1].legend(frameon=False, loc="upper center", ncols=3, bbox_to_anchor=(0.5, -0.28))
+    fig.tight_layout()
+    fig.savefig(RESULTS / "figures/step13_vane_check.png", dpi=130)
+    (RESULTS / "step13_vane_check_report.txt").write_text("".join(report), encoding="utf-8")
+
+
+LATE_START, EARLY_END = "2024-09-01", "2024-08-01"  # the record has no August 2024
+
+
+def step14() -> None:
+    """Train on the earlier months, test on the later ones: the closest this
+    record allows to a holdout year. Settings are tuned on the early months only."""
+    import warnings
+    from sklearn.exceptions import ConvergenceWarning
+    warnings.filterwarnings("ignore", category=ConvergenceWarning)
+
+    feat, tgt, split, X, y, _ = load_step5_frame()
+    early, late = X.index < EARLY_END, X.index >= LATE_START
+    role = pd.Series("train", index=X.index)
+    folds = M.blocked_cv_folds(split["sub_block"][early], role[early], CONFIG["cv_folds"], CONFIG["buffer_steps"])
+    p = pd.DataFrame({"y": y[late]})
+    _, p["Weibull baseline"] = M.weibull_fit_predict(feat, np.flatnonzero(early), np.flatnonzero(late), CONFIG, F)
+    p["Persistence (extra)"] = X["energy_lag1"][late]
+    rows = {}
+    for name, est, grid in [e for e in M.make_estimators(SEED) if e[0] != "SVR"] + [("MLP", *M.make_mlp(SEED))]:
+        model, _, cv, _ = M.tune_and_fit(name, est, grid, X[early], y[early], folds, SEED)
+        p[name] = clip_energy(model.predict(X[late]))
+        rows[name] = cv
+        print("  done", name, flush=True)
+    names = [c for c in p.columns if c != "y"]
+    def score(q):
+        e = q[names].sub(q["y"], axis=0)
+        return pd.DataFrame({"RMSE_kwh": (e ** 2).mean() ** 0.5, "MAE_kwh": e.abs().mean(),
+                             "r2": 1 - (e ** 2).sum() / ((q["y"] - q["y"].mean()) ** 2).sum(), "total_err_%": 100 * e.sum() / q["y"].sum()})
+    s = score(p)
+    s["RMSE_vs_persistence_%"] = 100 * (s["RMSE_kwh"] / s.loc["Persistence (extra)", "RMSE_kwh"] - 1)
+    report = [show("Setup", f"Train: {X.index[early].min():%d %b %Y} to {X.index[early].max():%d %b %Y} ({early.sum()} half-hours, "
+                            f"{y[early].sum() / 1000:.0f} MWh). Test: {X.index[late].min():%d %b %Y} to {X.index[late].max():%d %b %Y} "
+                            f"({late.sum()} half-hours, {y[late].sum() / 1000:.1f} MWh).\nThis is five and a half months, not a year, and "
+                            "mostly the calm season. Most of these rows were also used earlier for training the main models, so it is a "
+                            "second look at the same record, not new data."),
+              show("Later months", s.round(3)), show("CV RMSE on the early months (kWh)", pd.Series(rows).round(2)),
+              show("RMSE by month (kWh)", p.groupby(p.index.to_period("M")).apply(lambda q: score(q)["RMSE_kwh"]).round(1)),
+              show("Measured energy by month (MWh)", (p["y"].groupby(p.index.to_period("M")).sum() / 1000).round(2))]
+    (RESULTS / "step14_later_months_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=list(range(1, 12)))
+    p.add_argument("--step", type=int, required=True, choices=list(range(1, 15)))
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: step10, 11: step11}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: step10, 11: step11, 12: step12, 13: step13, 14: step14}[args.step]()
 
 
 if __name__ == "__main__":

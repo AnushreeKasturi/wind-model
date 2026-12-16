@@ -476,13 +476,124 @@ def step5() -> None:
     (RESULTS / "solar/step5_export_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+def step6() -> None:
+    """Check the solar formulas against pvlib, add the Perez sky model, and try an MLP forecast."""
+    import warnings
+    import joblib
+    import pvlib
+    from sklearn.base import clone
+    from sklearn.exceptions import ConvergenceWarning
+    warnings.filterwarnings("ignore", category=ConvergenceWarning)
+
+    report = []
+    d = pd.read_parquet(DATA / "clean/solar_clean.parquet")
+    t = pd.read_parquet(ROOT / "features/solar_target.parquet")
+    wind_f = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    wind = wind_f["wind_speed"].fillna(wind_f["wind_speed"].median())
+    w = S.month_weights(d.index)
+    sky = S.pvlib_sky(t["ghi"], d, CONFIG["site"]["lat"], CONFIG["site"]["lon"])
+    up = (d["sun_elevation"] > 5).to_numpy()
+    turn = (sky["azimuth"] - d["sun_azimuth"] + 180) % 360 - 180
+    report.append(show(f"Our formulas against pvlib {pvlib.__version__} (sun above 5 deg)", pd.DataFrame({
+        "average difference": {"sun height, deg": (90 - sky["zenith"] - d["sun_elevation"])[up].abs().mean(),
+                               "sun direction, deg (weighted by cos height)": (turn * np.cos(np.radians(d["sun_elevation"])))[up].abs().mean(),
+                               "clear-sky light, % of total": 100 * (sky["clear"].sum() / d["ghi_clear"].sum() - 1),
+                               "scattered light (Erbs), % of total": 100 * (sky["dhi"][up].sum() / t["dhi"][up].sum() - 1)}}).round(3)))
+
+    years = {"ours, Hay-Davies (used)": np.einsum("i,ijk->jk", w, S.orientation_energy(t["ghi"], d, wind, PANEL, CONFIG["step_hours"], AZIMUTHS, TILTS)),
+             "ours, isotropic": np.einsum("i,ijk->jk", w, S.orientation_energy(t["ghi"], d, wind, PANEL, CONFIG["step_hours"], AZIMUTHS, TILTS, "isotropic"))}
+    for m in ["haydavies", "isotropic", "perez"]:
+        years[f"pvlib, {m}"] = np.einsum("i,ijk->jk", w, S.orientation_energy_pvlib(sky, d, wind, PANEL, CONFIG["step_hours"], AZIMUTHS, TILTS, m))
+        print("  done", m, flush=True)
+    rows = []
+    for n, y in years.items():
+        a, b = np.unravel_index(y.argmax(), y.shape)
+        rows.append({"method": n, "best": f"{SECTORS[a]} {TILTS[b]} deg", "best_kwh": y[a, b], "flat": y[0, 0], "S 15": y[8, 3],
+                     "S 30": y[8, 6], "E 15": y[4, 3], "W 15": y[12, 3], "N 15": y[0, 3], "E vertical": y[4, -1], "S vertical": y[8, -1],
+                     "S15_vs_best_%": 100 * y[8, 3] / y.max()})
+    report.append(show("Yearly energy per kW (kWh), by method", pd.DataFrame(rows).set_index("method").T.to_string(float_format="{:.1f}".format)))
+
+    # MLP: same rows, inputs, split and folds as step 4
+    cap = PANEL["rated_kw"] * CONFIG["step_hours"]
+    split = pd.read_parquet(ROOT / "features/wind_split.parquet")
+    X, _, _ = S.build_forecast_frame(d, t, wind_f, PANEL, CONFIG["step_hours"])
+    keep = (d["sun_elevation"] > 0) & ~t["estimated"] & X.notna().all(axis=1)
+    X, y, sp = X[keep], t["energy_kwh"][keep], split[keep]
+    tr, te = (sp["role"] == "train").to_numpy(), (sp["role"] == "test").to_numpy()
+    Xtr, ytr = X[tr], y[tr]
+    folds = M.blocked_cv_folds(sp["sub_block"][tr], sp["role"][tr], CONFIG["cv_folds"], CONFIG["buffer_steps"])
+    est, grid = M.make_mlp(SEED)
+    model, best, score, _ = M.tune_and_fit("MLP", est, grid, Xtr, ytr, folds, SEED)
+    joblib.dump(model, ROOT / "models/solar_mlp.pkl")
+    report.append(show("MLP settings chosen by CV", {k.split("__")[-1]: v for k, v in best.items()}))
+
+    def fold_rmse(m):
+        return [float(np.sqrt(np.mean((np.clip(clone(m).fit(Xtr.iloc[a], ytr.iloc[a]).predict(Xtr.iloc[b]), 0, cap) - ytr.to_numpy()[b]) ** 2)))
+                for a, b in folds]
+    cvs = {n: fold_rmse(joblib.load(ROOT / f"models/solar_{n.lower()}.pkl")) for n in ["RandomForest", "XGBoost"]}
+    for s_ in range(SEED, SEED + 5):
+        cvs[f"MLP seed {s_}"] = fold_rmse(clone(model).set_params(regressor__mlpregressor__random_state=s_))
+        print("  seed", s_, flush=True)
+    cvs = pd.DataFrame(cvs, index=[f"fold {i + 1}" for i in range(len(folds))]).T
+    cvs.insert(0, "mean", cvs.mean(axis=1))
+    report.append(show("Same training folds, RMSE kWh", cvs.round(4)))
+
+    preds = pd.read_parquet(ROOT / "features/solar_test_predictions.parquet")
+    if not preds.index.equals(X.index[te]):
+        raise ValueError("test rows differ from step 4; rerun step 4")
+    preds["MLP"] = np.clip(model.predict(X[te]), 0, cap)
+    names = [c for c in preds.columns if c not in ("y_true", "sub_block")]
+    sc = S.forecast_scores(preds, names, cap, "Same cloudiness")
+    report.append(show("Test weeks, daylight steps", sc.round(4)))
+    q = pd.DataFrame({n: (preds[n] - preds["y_true"]) ** 2 for n in ["MLP", "RandomForest"]}).groupby(preds["sub_block"]).sum().to_numpy()
+    z = q[np.random.default_rng(SEED).integers(0, len(q), (2000, len(q)))].sum(axis=1)
+    gap = 100 * (np.sqrt(z[:, 0] / z[:, 1]) - 1)
+    report.append(show("Test weeks resampled 2000x: MLP RMSE against random forest (%)",
+                       f"90% range {np.percentile(gap, 5):.1f} to {np.percentile(gap, 95):.1f}; MLP better in {100 * (gap < 0).mean():.0f}% of resamples"))
+    preds.to_parquet(ROOT / "features/solar_test_predictions.parquet")
+    sc.round(4).reset_index().to_json(RESULTS / "solar/solar_accuracy.json", orient="records", indent=1)
+    (RESULTS / "solar/step6_pvlib_mlp_report.txt").write_text("".join(report), encoding="utf-8")
+
+
+def step7() -> None:
+    """Train on the earlier months, test on the later ones (see run_wind.py step 14)."""
+    import warnings
+    from run_wind import EARLY_END, LATE_START
+    from sklearn.exceptions import ConvergenceWarning
+    warnings.filterwarnings("ignore", category=ConvergenceWarning)
+
+    d = pd.read_parquet(DATA / "clean/solar_clean.parquet")
+    t = pd.read_parquet(ROOT / "features/solar_target.parquet")
+    wind = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    split = pd.read_parquet(ROOT / "features/wind_split.parquet")
+    cap = PANEL["rated_kw"] * CONFIG["step_hours"]
+    X, ref, _ = S.build_forecast_frame(d, t, wind, PANEL, CONFIG["step_hours"])
+    keep = (d["sun_elevation"] > 0) & ~t["estimated"] & X.notna().all(axis=1)
+    X, ref, y, sb = X[keep], ref[keep], t["energy_kwh"][keep], split["sub_block"][keep]
+    early, late = X.index < EARLY_END, X.index >= LATE_START
+    folds = M.blocked_cv_folds(sb[early], pd.Series("train", index=X.index)[early], CONFIG["cv_folds"], CONFIG["buffer_steps"])
+    p = pd.DataFrame({"y_true": y[late], "sub_block": sb[late]})
+    for name in ref:
+        p[name] = ref[name][late]
+    for name, est, grid in [*M.make_estimators(SEED), ("MLP", *M.make_mlp(SEED))]:
+        model, _, _, _ = M.tune_and_fit(name, est, grid, X[early], y[early], folds, SEED)
+        p[name] = np.clip(model.predict(X[late]), 0, cap)
+        print("  done", name, flush=True)
+    names = [c for c in p.columns if c not in ("y_true", "sub_block")]
+    report = [show("Setup", f"Train up to {X.index[early].max():%d %b %Y} ({early.sum()} daylight half-hours), test from "
+                            f"{X.index[late].min():%d %b %Y} to {X.index[late].max():%d %b %Y} ({late.sum()}). Not a full year.\n"
+                            "Shaded sun positions were learned from training weeks across the whole record, so the shadow mask is shared."),
+              show("Later months", S.forecast_scores(p, names, cap, "Same cloudiness").round(4))]
+    (RESULTS / "solar/step7_later_months_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6, 7])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 170)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7}[args.step]()
 
 
 if __name__ == "__main__":

@@ -75,5 +75,16 @@
   "within_25pct":82.038,
   "total_energy_accuracy":94.4675,
   "weeks_total_within_10pct":8
+ },
+ {
+  "model":"MLP",
+  "RMSE_kwh":0.0317,
+  "MAE_kwh":0.0195,
+  "RMSE_vs_Same_cloudiness_%":-9.8976,
+  "r2":0.9276,
+  "within_10pct":60.7081,
+  "within_25pct":83.5924,
+  "total_energy_accuracy":99.9995,
+  "weeks_total_within_10pct":10
  }
 ]
