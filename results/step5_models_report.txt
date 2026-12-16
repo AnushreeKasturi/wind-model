@@ -10,15 +10,15 @@ model
 Weibull baseline       15.26     33.50               0.00         4.02
 Persistence (extra)     8.21     23.26             -30.58         0.00
 SVR                     8.73     22.43             -33.06        -9.55
-RandomForest            8.31     21.52             -35.78        -2.00
-XGBoost                 8.50     21.26             -36.55        -0.54
+RandomForest            8.36     21.49             -35.86        -1.01
+XGBoost                 8.50     21.27             -36.52        -0.54
 
 === Chosen settings ===
 model
 Weibull baseline                                                                                                                -
 Persistence (extra)                                                                                                             -
 SVR                                  {'regressor__svr__C': 10, 'regressor__svr__epsilon': 0.05, 'regressor__svr__gamma': 'scale'}
-RandomForest                                                         {'max_depth': 8, 'max_features': 0.5, 'min_samples_leaf': 5}
+RandomForest                                                      {'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 5}
 XGBoost                {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 3, 'min_child_weight': 10, 'subsample': 0.8}
 
 === All grid results (RMSE kWh) ===
@@ -27,63 +27,63 @@ XGBoost                {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_dep
          SVR                 {'regressor__svr__C': 1, 'regressor__svr__epsilon': 0.2, 'regressor__svr__gamma': 'scale'} 23.46 6.91
          SVR               {'regressor__svr__C': 10, 'regressor__svr__epsilon': 0.05, 'regressor__svr__gamma': 'scale'} 22.48 4.44
          SVR                {'regressor__svr__C': 10, 'regressor__svr__epsilon': 0.2, 'regressor__svr__gamma': 'scale'} 22.61 4.14
-RandomForest                                               {'max_depth': 8, 'max_features': 0.5, 'min_samples_leaf': 5} 21.52 3.61
-RandomForest                                              {'max_depth': 8, 'max_features': 0.5, 'min_samples_leaf': 20} 21.91 4.39
-RandomForest                                               {'max_depth': 8, 'max_features': 1.0, 'min_samples_leaf': 5} 21.54 3.34
+RandomForest                                               {'max_depth': 8, 'max_features': 0.5, 'min_samples_leaf': 5} 21.51 3.60
+RandomForest                                              {'max_depth': 8, 'max_features': 0.5, 'min_samples_leaf': 20} 21.91 4.40
+RandomForest                                               {'max_depth': 8, 'max_features': 1.0, 'min_samples_leaf': 5} 21.55 3.34
 RandomForest                                              {'max_depth': 8, 'max_features': 1.0, 'min_samples_leaf': 20} 22.06 4.30
-RandomForest                                            {'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 5} 21.55 3.60
-RandomForest                                           {'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 20} 21.90 4.40
+RandomForest                                            {'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 5} 21.49 3.50
+RandomForest                                           {'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 20} 21.93 4.41
 RandomForest                                            {'max_depth': None, 'max_features': 1.0, 'min_samples_leaf': 5} 21.60 3.29
 RandomForest                                           {'max_depth': None, 'max_features': 1.0, 'min_samples_leaf': 20} 22.06 4.30
      XGBoost  {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 3, 'min_child_weight': 1, 'subsample': 0.8} 22.23 4.06
-     XGBoost {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 3, 'min_child_weight': 10, 'subsample': 0.8} 21.26 2.91
-     XGBoost  {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 5, 'min_child_weight': 1, 'subsample': 0.8} 22.45 4.00
-     XGBoost {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 5, 'min_child_weight': 10, 'subsample': 0.8} 21.61 3.18
-     XGBoost   {'colsample_bytree': 0.8, 'learning_rate': 0.1, 'max_depth': 3, 'min_child_weight': 1, 'subsample': 0.8} 23.57 5.08
-     XGBoost  {'colsample_bytree': 0.8, 'learning_rate': 0.1, 'max_depth': 3, 'min_child_weight': 10, 'subsample': 0.8} 22.10 3.16
-     XGBoost   {'colsample_bytree': 0.8, 'learning_rate': 0.1, 'max_depth': 5, 'min_child_weight': 1, 'subsample': 0.8} 23.37 4.06
-     XGBoost  {'colsample_bytree': 0.8, 'learning_rate': 0.1, 'max_depth': 5, 'min_child_weight': 10, 'subsample': 0.8} 22.56 3.06
+     XGBoost {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 3, 'min_child_weight': 10, 'subsample': 0.8} 21.27 2.92
+     XGBoost  {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 5, 'min_child_weight': 1, 'subsample': 0.8} 22.51 4.06
+     XGBoost {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 5, 'min_child_weight': 10, 'subsample': 0.8} 21.58 3.12
+     XGBoost   {'colsample_bytree': 0.8, 'learning_rate': 0.1, 'max_depth': 3, 'min_child_weight': 1, 'subsample': 0.8} 23.43 4.89
+     XGBoost  {'colsample_bytree': 0.8, 'learning_rate': 0.1, 'max_depth': 3, 'min_child_weight': 10, 'subsample': 0.8} 22.11 3.15
+     XGBoost   {'colsample_bytree': 0.8, 'learning_rate': 0.1, 'max_depth': 5, 'min_child_weight': 1, 'subsample': 0.8} 23.36 3.97
+     XGBoost  {'colsample_bytree': 0.8, 'learning_rate': 0.1, 'max_depth': 5, 'min_child_weight': 10, 'subsample': 0.8} 22.52 2.98
 
 === Weibull baseline parameters (fitted on train rows only, sensor height) ===
            n  weibull_k  weibull_A
 sector                            
-0        110      2.437      1.231
-1        212      2.195      1.401
-2        320      2.225      1.857
-3        165      1.450      1.840
-4       1868      3.190      4.498
-5        634      2.722      3.732
-6        174      1.562      2.509
-7        319      2.363      2.769
-8        109      2.056      2.798
-9        127      2.102      2.861
-10       285      2.924      2.813
-11       302      2.595      2.068
-12      1627      3.298      2.612
-13       926      2.560      2.059
-14      2970      2.854      2.298
-15      1624      2.489      2.071
+0        109      2.056      2.798
+1        127      2.102      2.861
+2        285      2.924      2.813
+3        302      2.595      2.068
+4       1627      3.298      2.612
+5        926      2.560      2.059
+6       2970      2.854      2.298
+7       1624      2.489      2.071
+8        110      2.437      1.231
+9        212      2.195      1.401
+10       320      2.225      1.857
+11       165      1.450      1.840
+12      1868      3.190      4.498
+13       634      2.722      3.732
+14       174      1.562      2.509
+15       319      2.363      2.769
 
 === Random forest feature importance (impurity, train) ===
-energy_lag1      0.410
-speed_lag1       0.240
-speed_mean_3h    0.132
-gust_lag1        0.074
-speed_lag2       0.044
-speed_lag3       0.018
-p_station_hpa    0.014
-hour_cos         0.011
-hour_sin         0.010
+energy_lag1      0.397
+speed_lag1       0.224
+speed_mean_3h    0.128
+gust_lag1        0.076
+speed_lag2       0.046
+speed_lag3       0.020
+p_station_hpa    0.019
+hour_cos         0.014
+hour_sin         0.013
+rho              0.013
+temp_c           0.010
 dir_sin          0.010
-speed_lag4       0.008
-rho              0.007
-temp_c           0.007
-speed_lag6       0.006
-dir_lag1_sin     0.002
-month_cos        0.002
+speed_lag4       0.010
+speed_lag6       0.009
+month_cos        0.003
+dir_lag1_sin     0.003
+month_sin        0.002
 dir_cos          0.002
-month_sin        0.001
-dir_lag1_cos     0.001
+dir_lag1_cos     0.002
 
 === Saved ===
 models/*.pkl (git-ignored)

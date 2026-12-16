@@ -39,6 +39,9 @@ CONFIG = {
     # 16 sectors = native resolution of the 16-point compass labels.
     "n_sectors": 16,
     # Bar is sea-level-reduced (mmHg); corrected back to station pressure.
+    # The vane is mounted backwards: step 13 compares it with ERA5 and NASA POWER.
+    # Added to every logged direction; the logged value is kept beside it.
+    "vane_turn_deg": 180.0,
     "site_elevation_m": 900.0,  # approximate ground elevation of the site
     "gust_sample_s": 2.5,       # Davis ISS wind update interval
     "ti_min_speed": 3.0,        # m/s, TI only computed at or above this speed
@@ -332,7 +335,7 @@ def step4() -> None:
 
     report.append(show("Why this split", (
         "The brief asked for the 2024 blocks as test. The record has only 5 contiguous blocks, and 2024 holds "
-        "most of the rows and nearly all the energy, so training would never see the easterly monsoon "
+        "most of the rows and nearly all the energy, so training would never see the westerly monsoon "
         "regime. Agreed instead (user decision): cut each block into calendar "
         f"weeks (Mon-Sun; fragments < 1 day merged into a neighbour), hold out every {CONFIG['test_every']}th "
         f"week in time order starting at week {CONFIG['test_offset']} (deterministic, no shuffling), and purge "
@@ -534,8 +537,8 @@ def step6() -> None:
         "turbine's capacity factor is ~2%. Percentage errors in sectors with tiny energy are unstable.\n"
         "* Energy rests on ASSUMPTIONS: 10 m sensor height, 80 m hub, alpha = 1/7, generic 1.5 MW curve "
         "(PLACEHOLDER), site elevation 900 m. Change any of them and every energy figure changes.\n"
-        "* Direction: the E-in-monsoon / NW-in-winter pattern is the reverse of Bengaluru climatology; "
-        "the vane alignment is unverified. If it is off, the rose is rotated.\n"
+        f"* Direction: logged directions are turned {CONFIG['vane_turn_deg']:g} deg because the vane is mounted backwards "
+        "(step 13). The remaining alignment is uncertain by about 20 deg, roughly one sector.\n"
         "* Models are short-term (30-min-ahead) forecasts from past wind; they are not a climatology and "
         "do not by themselves give a long-term energy rose.")))
     report.append(show("Saved", "results/wind_metrics.csv (git-ignored by *.csv)\nresults/wind_metrics.txt "
@@ -579,8 +582,8 @@ def step7() -> None:
             "energy_MWh_record": total / 1000,
             "energy_MWh_per_year": total / 1000 / hours * 8760,
             "capacity_factor_%": 100 * total / (pc["rated_kw"] * hours),
-            "E_sector_share_%": 100 * by_sec.get(4, 0) / by_sec.sum(),
-            "ESE_sector_share_%": 100 * by_sec.get(5, 0) / by_sec.sum(),
+            "W_sector_share_%": 100 * by_sec.get(12, 0) / by_sec.sum(),
+            "WNW_sector_share_%": 100 * by_sec.get(13, 0) / by_sec.sum(),
         }
 
         # model comparison on this scenario's target, same split, step-5 settings (not retuned)
@@ -621,7 +624,7 @@ def step7() -> None:
         "left out for run time), scored on the same 10 test weeks. Site elevation is not varied: "
         "+-50 m changes density by ~0.6% and energy by <1%.")))
     report.append(show("Energy under each scenario", t[key + ["mean_hub_speed", "above_cut_in_%", "zero_energy_%",
-                       "energy_MWh_per_year", "capacity_factor_%", "E_sector_share_%", "ESE_sector_share_%"]]
+                       "energy_MWh_per_year", "capacity_factor_%", "W_sector_share_%", "WNW_sector_share_%"]]
                        .round(2).to_string(index=False)))
     report.append(show("Model comparison under each scenario (test weeks)", t[key[:3] + [
         "nRMSE_Weibull_%", "nRMSE_Persistence_%", "nRMSE_RandomForest_%", "nRMSE_XGBoost_%", "best_model",
@@ -629,7 +632,7 @@ def step7() -> None:
         "total_err_RandomForest_%", "total_err_XGBoost_%"]].round(2).to_string(index=False)))
     rng = t.groupby("turbine").agg(cf_min=("capacity_factor_%", "min"), cf_max=("capacity_factor_%", "max"),
                                     mwh_min=("energy_MWh_per_year", "min"), mwh_max=("energy_MWh_per_year", "max"),
-                                    E_share_min=("E_sector_share_%", "min"), E_share_max=("E_sector_share_%", "max"))
+                                    W_share_min=("W_sector_share_%", "min"), W_share_max=("W_sector_share_%", "max"))
     report.append(show("Ranges across sensor height and shear, per turbine", rng.round(2)))
 
     import matplotlib
@@ -765,7 +768,7 @@ def step9() -> None:
                  "elevation_m_assumed": CONFIG["site_elevation_m"]},
         "period": f"{feat.index.min()} to {feat.index.max()} (interval-end stamps, 5 blocks, 74.8% of 30-min slots)",
         "n_sectors": n, "sector_width_deg": 360 / n, "sector_0_centred_on": "north",
-        "direction_convention": "direction the wind blows FROM, as logged by the station vane",
+        "direction_convention": f"direction the wind blows FROM; logged value + {CONFIG['vane_turn_deg']:g} deg (vane mounted backwards, step 13)",
         "assumptions": {
             "sensor_height_m": f"{CONFIG['sensor_height_m']:g} (ASSUMED)",
             "hub_height_m": f"{CONFIG['hub_height_m']:g} (PLACEHOLDER)",
@@ -787,8 +790,8 @@ def step9() -> None:
             "single site, single sensor, short record with one partial monsoon (Aug 2024 missing)",
             "very low wind: mean 2.4 m/s at the sensor",
             "energy depends on placeholder sensor height, hub height, shear and turbine (see step 7)",
-            "vane alignment unverified: E in monsoon / NW in winter is the reverse of Bengaluru climatology; "
-            "if the vane is ~180 deg off, rotate the rose",
+            "logged directions turned 180 deg after comparison with ERA5 and NASA POWER; remaining alignment "
+            "uncertainty about 20 deg (one sector)",
         ],
         "sectors": out.reset_index().to_dict(orient="records"),
     }
@@ -836,8 +839,8 @@ def step11() -> None:
         "models": acc.round(2).reset_index().to_dict(orient="records"),
         "rose": rose.round(2).to_dict(orient="records"),
         "halves": {c: halves[c].round(2).to_dict() for c in halves.columns},
-        "e_share_range_over_assumptions": (
-            [round(float(sens["E_sector_share_%"].min()), 1), round(float(sens["E_sector_share_%"].max()), 1)]
+        "top_share_range_over_assumptions": (
+            [round(float(sens["W_sector_share_%"].min()), 1), round(float(sens["W_sector_share_%"].max()), 1)]
             if sens is not None else None),
         "definitions": {
             "within_X": "|predicted - measured| <= max(X% of measured, a small kWh floor), per half-hour",
@@ -1049,13 +1052,54 @@ def step13() -> None:
     (RESULTS / "step13_vane_check_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+LATE_START, EARLY_END = "2024-09-01", "2024-08-01"  # the record has no August 2024
+
+
+def step14() -> None:
+    """Train on the earlier months, test on the later ones: the closest this
+    record allows to a holdout year. Settings are tuned on the early months only."""
+    import warnings
+    from sklearn.exceptions import ConvergenceWarning
+    warnings.filterwarnings("ignore", category=ConvergenceWarning)
+
+    feat, tgt, split, X, y, _ = load_step5_frame()
+    early, late = X.index < EARLY_END, X.index >= LATE_START
+    role = pd.Series("train", index=X.index)
+    folds = M.blocked_cv_folds(split["sub_block"][early], role[early], CONFIG["cv_folds"], CONFIG["buffer_steps"])
+    p = pd.DataFrame({"y": y[late]})
+    _, p["Weibull baseline"] = M.weibull_fit_predict(feat, np.flatnonzero(early), np.flatnonzero(late), CONFIG, F)
+    p["Persistence (extra)"] = X["energy_lag1"][late]
+    rows = {}
+    for name, est, grid in [e for e in M.make_estimators(SEED) if e[0] != "SVR"] + [("MLP", *M.make_mlp(SEED))]:
+        model, _, cv, _ = M.tune_and_fit(name, est, grid, X[early], y[early], folds, SEED)
+        p[name] = clip_energy(model.predict(X[late]))
+        rows[name] = cv
+        print("  done", name, flush=True)
+    names = [c for c in p.columns if c != "y"]
+    def score(q):
+        e = q[names].sub(q["y"], axis=0)
+        return pd.DataFrame({"RMSE_kwh": (e ** 2).mean() ** 0.5, "MAE_kwh": e.abs().mean(),
+                             "r2": 1 - (e ** 2).sum() / ((q["y"] - q["y"].mean()) ** 2).sum(), "total_err_%": 100 * e.sum() / q["y"].sum()})
+    s = score(p)
+    s["RMSE_vs_persistence_%"] = 100 * (s["RMSE_kwh"] / s.loc["Persistence (extra)", "RMSE_kwh"] - 1)
+    report = [show("Setup", f"Train: {X.index[early].min():%d %b %Y} to {X.index[early].max():%d %b %Y} ({early.sum()} half-hours, "
+                            f"{y[early].sum() / 1000:.0f} MWh). Test: {X.index[late].min():%d %b %Y} to {X.index[late].max():%d %b %Y} "
+                            f"({late.sum()} half-hours, {y[late].sum() / 1000:.1f} MWh).\nThis is five and a half months, not a year, and "
+                            "mostly the calm season. Most of these rows were also used earlier for training the main models, so it is a "
+                            "second look at the same record, not new data."),
+              show("Later months", s.round(3)), show("CV RMSE on the early months (kWh)", pd.Series(rows).round(2)),
+              show("RMSE by month (kWh)", p.groupby(p.index.to_period("M")).apply(lambda q: score(q)["RMSE_kwh"]).round(1)),
+              show("Measured energy by month (MWh)", (p["y"].groupby(p.index.to_period("M")).sum() / 1000).round(2))]
+    (RESULTS / "step14_later_months_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=list(range(1, 14)))
+    p.add_argument("--step", type=int, required=True, choices=list(range(1, 15)))
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 160)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: step10, 11: step11, 12: step12, 13: step13}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9, 10: step10, 11: step11, 12: step12, 13: step13, 14: step14}[args.step]()
 
 
 if __name__ == "__main__":

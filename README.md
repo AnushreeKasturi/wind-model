@@ -1,45 +1,46 @@
 # wind-model
 
-Wind model for a student project. It turns weather-station data from one fixed site (12.894 N, 77.6757 E, Bengaluru) into a wind rose of energy per direction sector. Later it will be combined with a solar model to choose where to place turbines and panels.
+Wind, solar and combined energy model for a student project. It turns weather-station data from one fixed site (12.894 N, 77.6757 E, Bengaluru) into an energy rose for wind and one for sun, then combines them to suggest how to size and arrange panels, a turbine and a battery there.
 
 **Live calculator:** https://anushreekasturi.github.io/wind-model/web/
 
 ## Summary
 
 - **The wind is weak.** The mean speed is 2.4 m/s at the sensor. A placeholder 1.5 MW turbine at 80 m would run at a capacity factor of about 2% (2–14% across the assumptions tested).
-- **Most of the energy comes from the east.** East gives about 70% of the turbine energy (likely range 57–78%), mainly in May–September. The wind blows most often from the north-west, but those winds carry little energy.
-- **Forecasting the next half-hour.** Random forest is the best model (R² 0.80 on 10 held-out weeks). Its RMSE is 42% lower than the Weibull baseline's, but only 8% lower than simply repeating the last half-hour.
-- **Main caveats.** The sensor height and turbine are assumed, and the wind vane alignment is unverified. See [Limits](#limits).
+- **The site suits solar.** 1 kW of panels gives about 1,420 kWh a year and 1 kW of small turbine about 235 kWh. The best fixed panel faces south at about 15°.
+- **Most of the wind energy comes from the west.** West gives about 70% of the turbine energy (likely range 57–78%), mainly in May–September. The wind blows most often from the south-east, but those winds carry little energy.
+- **The station's wind vane is mounted backwards.** Two public weather datasets match the logged directions only after a 180° turn, which is applied everywhere. See [Wind vane](#wind-vane-corrected).
+- **Forecasting the next half-hour of wind.** MLP and random forest are too close to separate (R² 0.82 and 0.80 on 10 held-out weeks). Their RMSE is 42–44% lower than the Weibull baseline's, but only 7–11% lower than simply repeating the last half-hour.
+- **Main caveats.** One station, about 15 months with gaps, and an assumed sensor height, turbine, panel and prices. See [Limits](#limits).
 
 ![Measured wind rose: how often the wind blows from each direction, and each direction's share of wind energy](results/figures/step2_wind_rose_measured.png)
 
-*Left: how often the wind blows from each direction. Right: each direction's share of the wind energy at sensor height, where east has 53%. Its share rises to 70% for the turbine, because the power curve ignores winds below cut-in.*
+*Left: how often the wind blows from each direction. Right: each direction's share of the wind energy at sensor height, where west has 53%. Its share rises to 70% for the turbine, because the power curve ignores winds below cut-in.*
 
 ## Run
 
 ```
 pip install -r requirements.txt
-# put the source workbook at data/raw/Updated_Solar_Wind_Data_Polycrystalline_1.xlsx
-python run_wind.py --step 1
-python run_wind.py --step 2
-python run_wind.py --step 3
-python run_wind.py --step 4
-python run_wind.py --step 5   # ~9 min, mostly SVR tuning
-python run_wind.py --step 6
-python run_wind.py --step 7   # sensitivity, ~1.5 min
-python run_wind.py --step 8   # LSTM, ~15 min; re-runs step 6
-python run_wind.py --step 9   # export for the wind + solar step
-python run_wind.py --step 11  # accuracy summary (results/wind_accuracy.json)
-python run_wind.py --step 12  # MLP and von Mises (run after 5 and 8, then repeat 11 and 10)
-python run_wind.py --step 10  # refresh the data and accuracy inside web/index.html
+# put the source files in data/raw/ (see Data), then:
+python run_all.py                  # every step in the right order, about an hour
+python run_all.py run_wind.py 7    # resume from a given step
+python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-6)
+python -m pytest                   # quick checks of the formulas, no data needed
 ```
 
 Each step stops so its output can be reviewed. Choices not yet made sit as `None` in `CONFIG` in `run_wind.py`, and any step that needs one stops instead of guessing.
 
 ## Data
 
-- Source: `Updated_Solar_Wind_Data_Polycrystalline_1.xlsx`, `Sheet1`, 16,013 rows of 30-minute records. Only this file is used.
-- `data/` is git-ignored. Step 1 writes `data/raw/wind_raw.parquet` (as loaded) and `data/clean/wind_clean.parquet` (checked and flagged).
+All files go in `data/raw/`, which is git-ignored.
+
+| File | Used for |
+|---|---|
+| `Updated_Solar_Wind_Data_Polycrystalline_1.xlsx` (`Sheet1`, 16,013 half-hourly rows) | all wind and solar results |
+| `lab_demand.csv` (lab demand file, renamed) | the demand timetable in the combined model |
+| `era5_wind.json`, `power_wind.json` | the wind vane check only, never training. The download settings are in `step13` of `run_wind.py` |
+
+Step 1 writes `data/raw/wind_raw.parquet` (as loaded) and `data/clean/wind_clean.parquet` (checked and flagged).
 
 ## Status
 
@@ -57,6 +58,8 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 | 10 Web calculator | done |
 | 11 Accuracy summary | done |
 | 12 MLP and von Mises | done |
+| 13 Wind vane check | done |
+| 14 Later-months test | done |
 
 ## Assumptions and findings so far
 
@@ -73,8 +76,24 @@ Each step stops so its output can be reviewed. Choices not yet made sit as `None
 - **Weibull** k and A per sector are fitted by interval-censored maximum likelihood. Speeds are logged in 1 mph (0.447 m/s) steps, so each reading is treated as its 1 mph bin, and calms count as the bin [0, 0.22 m/s].
 - **Turbulence.** The file has no speed standard deviation, and `Wind Samp` is only a packet count, so measured TI is not possible. Computed instead: the gust factor G = Hi Speed / Wind Speed, and an approximate TI = (G − 1) / g with Gaussian peak factor g ≈ 3.79 (720 samples of 2.5 s in 30 min), for v ≥ 3 m/s only. Use it to compare sectors, not as an IEC TI.
 - **Leakage rule.** The per-sector statistics in step 2 describe all blocks and are not model inputs. Anything aggregated across rows is refitted on the training blocks only.
-- **Caution on direction.** In the data, almost all wind energy comes from E/ESE during May–September 2024, and winter winds are NW. Bengaluru's climate is normally the reverse (westerly monsoon, easterly winter), so the vane alignment should be checked. No correction is applied.
+- **Wind directions (corrected).** 180° is added to every logged direction (`CONFIG["vane_turn_deg"]`); the logged value is kept beside it. See [Wind vane](#wind-vane-corrected).
 - One fully blank row (row 16012) is dropped and reported.
+
+### Wind vane (corrected)
+
+As logged, the monsoon wind came from the east and the winter wind from the north-west, the reverse of Bengaluru's usual pattern. Step 13 compares the logged directions with two public datasets, ERA5 and NASA POWER (MERRA-2), over about 7,000 hours.
+
+| | ERA5 | NASA POWER |
+|---|---|---|
+| Hours within 45°, as logged | 1% | 1% |
+| Hours within 45°, turned 180° | 90% | 84% |
+| Best-fitting turn (90% range) | 162° (161–164°) | 161° (159–163°) |
+| Wind speed correlation | 0.79 | 0.68 |
+
+- **Correction.** Exactly 180°, since a backwards vane is a simple fault. The last 18° may be a crooked mount or the datasets themselves, which average over tens of km, so it is left as an uncertainty of about one sector.
+- **Not a stuck sensor.** During the longest steady spells the gust direction kept moving as usual (step 1 report).
+- **Effect.** The rose turns round. Yearly energy, forecasts and the layout barely change or do not change. A look at the vane on site would confirm it.
+- Report: `results/step13_vane_check_report.txt`; figure: `results/figures/step13_vane_check.png`.
 
 ### Step 3 placeholders (no sensor or turbine data exists for this project)
 
@@ -91,7 +110,7 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 
 ### Step 4 split (decided: weekly sub-blocks)
 
-- The brief suggested testing on the 2024 blocks. That would hold out ~68% of the rows and nearly all the energy, and training would never see the easterly monsoon wind. So instead:
+- The brief suggested testing on the 2024 blocks. That would hold out ~68% of the rows and nearly all the energy, and training would never see the westerly monsoon wind. So instead:
 - **Weeks.** Each of the 5 contiguous blocks is cut into calendar weeks, Monday to Sunday (49 sub-blocks). Fragments shorter than a day are merged into the previous week.
 - **Test set.** Every 5th week in time order, starting with the 3rd, is test: 10 weeks, 20.6% of rows. The choice is fixed and nothing is shuffled. The test set includes 2 monsoon weeks, which hold 61.6 of its 69.9 MWh.
 - **Buffer.** Rows within 1 day of a test week (5.7% of rows) are dropped from training. Weeks are cut on the logged clock, so the clock correction left the held-out rows unchanged; the buffer uses the corrected time.
@@ -115,7 +134,7 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 
 - **Scenarios.** Sensor height 10 m or 3 m × shear alpha 1/7 or 0.25 × turbine (generic 1.5 MW at 80 m, or generic 10 kW at 20 m, both PLACEHOLDERS). That makes 8 scenarios on the same data and split.
 - **Capacity factor** ranges from **2.2% to 14.1%** for the 1.5 MW turbine and from **1.8% to 6.9%** for the 10 kW. The assumptions move energy by up to 6×, so treat every energy figure as a range.
-- **What holds in all 8 scenarios.** East is the largest energy sector (55–70% of energy) and ESE is second (12–14%). The best tree model beats the Weibull baseline by 42–52% RMSE but persistence only by 7–8%, and it undercounts total test energy by 5–7%. The Weibull baseline undercounts by 20–29%.
+- **What holds in all 8 scenarios.** West is the largest energy sector (55–70% of energy) and WNW is second (12–14%). The best tree model beats the Weibull baseline by 42–52% RMSE but persistence only by 7–8%, and it undercounts total test energy by 5–6%. The Weibull baseline undercounts by 20–29%.
 - **Not varied.** Site elevation: ±50 m changes energy by under 1%.
 - **Per-year energy** extrapolates the record (74.8% of slots, one partial monsoon) to 8,760 h, so it is indicative only.
 
@@ -125,7 +144,7 @@ Change these in `CONFIG` when real values are known. Every energy number depends
 - **Network.** LSTM, then dense layers, with a linear output clipped to ≥ 0.
 - **Training.** The same 5 blocked CV folds with early stopping. The final model is trained on all training weeks. Seed 42.
 - **v1 failed.** It used a relu output that died and predicted 0 for whole sectors and weeks. That was visible on CV (worse than persistence), but v1 had already been scored on the test weeks; its numbers are kept in `results/step8_lstm_v1_report.txt`. v2 changed only the output layer and was judged on CV before its test result was read.
-- **Result.** CV RMSE 21.84 kWh, between the tree models (XGBoost 21.26, random forest 21.52) and persistence (23.26). On the test weeks: RMSE 23.85 kWh, slightly better than persistence (24.60) and worse than the tree models; total energy +2.9%. It spreads small amounts of energy into calm sectors, so its MAE is the highest of the models after Weibull.
+- **Result.** Test RMSE 24.38 kWh, about the same as persistence (24.60) and worse than the tree models; total energy +8.5%. It spreads small amounts of energy into calm sectors, so its MAE is the highest of the models after Weibull.
 
 ### Step 9 export
 
@@ -159,42 +178,57 @@ All figures below are on the 10 held-out test weeks (3,296 half-hours, 981 of th
 
 | Model | Right about producing or not | Within 25% | Producing half-hours within 25% | Total energy accuracy | R² |
 |---|---|---|---|---|---|
-| Random forest | 91% | 84% | 36% | 93% | 0.80 |
+| MLP | 90% | 85% | 37% | 100% | 0.82 |
+| Random forest | 91% | 84% | 33% | 94% | 0.80 |
 | XGBoost | 91% | 85% | 37% | 93% | 0.79 |
-| LSTM | 70% | 72% | 31% | 97% | 0.78 |
+| LSTM | 70% | 71% | 31% | 92% | 0.77 |
 | SVR | 91% | 84% | 31% | 86% | 0.76 |
 | Persistence (next = now) | 92% | 83% | 36% | 100%* | 0.77 |
 | Weibull baseline | 78% | 72% | 9% | 71% | 0.41 |
 
 \*Persistence repeats the previous half-hour, so its total matches by construction, not by skill.
 
-- **The headline numbers flatter the models.** 70% of half-hours have zero energy, which is easy to predict. When the turbine actually produces, the best model is within 25% only about 36% of the time.
+- **The headline numbers flatter the models.** 70% of half-hours have zero energy, which is easy to predict. When the turbine actually produces, the best models are within 25% only about 37% of the time.
 - **Persistence does as well per half-hour.** The models add little over it, but they are much better than the Weibull climatology.
-- **Weekly totals.** The random forest's weekly total is within 20% in 5 of the 10 test weeks.
+- **Weekly totals.** The random forest's weekly total is within 20% in 5 of the 10 test weeks, and the MLP's in 4.
+- **MLP or random forest?** The MLP has the lower test error, but the 90% range of the gap includes zero (-1.8 to +0.1 kWh), so they count as tied.
+
+**Later-months test.** Trained up to July 2024 and tested on 22 Sep 2024 to 17 Feb 2025, with settings tuned on the early months only:
+
+| | Wind: RMSE vs persistence | Solar: RMSE vs same cloudiness |
+|---|---|---|
+| Random forest | 11% lower | 8% lower |
+| XGBoost | 12% lower | 9% lower |
+| MLP | 12% lower | 7% lower |
+
+- The gain over the simple guess holds in months the models never saw.
+- Wind energy is overestimated by 22–25%, because the training months were windier, and R² falls to about 0.69.
+- It covers five months, not a year, and most of these rows had already been used to train the main models, so it is a second look at the same record.
+- Reports: `results/step14_later_months_report.txt`, `results/solar/step7_later_months_report.txt`.
 
 **How sure the energy wind rose is.** The ranges are 90% intervals from resampling the 49 weeks 2,000 times. Weeks are treated as independent, so real uncertainty is larger.
 
 | Direction | Share of energy | Likely range |
 |---|---|---|
-| E | 70.0% | 57–78% |
-| ESE | 13.7% | 9–19% |
-| NW | 4.0% | 2–8% |
-| W | 3.9% | 2–7% |
+| W | 70.0% | 57–78% |
+| WNW | 13.7% | 9–19% |
+| SE | 4.0% | 2–8% |
+| E | 3.9% | 2–7% |
 
-- **East leads every time:** it is the top sector in 100% of resamples, and in both halves of the record (65% in Nov 2023 – Jun 2024, 78% in Jul 2024 – Feb 2025).
-- **The assumptions change the share, not the ranking:** across the step-7 scenarios, east's share is 55–70%.
-- **Not covered:** the vane alignment. If the vane is mounted backwards, the whole rose turns 180°.
+- **West leads every time:** it is the top sector in 100% of resamples, and in both halves of the record (65% in Nov 2023 – Jun 2024, 78% in Jul 2024 – Feb 2025).
+- **The assumptions change the share, not the ranking:** across the step-7 scenarios, west's share is 55–70%.
+- **Not covered:** the exact vane alignment, uncertain by about 20° (one sector) after the 180° correction.
 
 ## Limits
 
 - **One site, one sensor, short record.** 5 blocks from Nov 2023 to Feb 2025, 74.8% of slots, one partial monsoon. The 10 test weeks get most of their energy from 2 monsoon weeks.
 - **Very low wind.** Mean speed is 2.4 m/s at the sensor, 71% of steps produce zero energy, and the capacity factor is about 2% on the placeholder turbine.
-- **Placeholder assumptions.** Every energy figure depends on the assumed sensor height, hub height, shear and power curve, and on the unverified vane alignment.
+- **Placeholder assumptions.** Every energy figure depends on the assumed sensor height, hub height, shear and power curve. Directions rest on the 180° vane correction.
 - **Forecasts, not climatology.** The models forecast 30 min ahead from past wind. They do not give a long-term energy rose by themselves.
 
 ## Solar model
 
-Run with `python run_solar.py --step N` (1-5), after `run_wind.py` steps 1-4. It shares the source file, the corrected clock and the test weeks with the wind model.
+Run with `python run_solar.py --step N` (1-7), after `run_wind.py` steps 1-4. It shares the source file, the corrected clock and the test weeks with the wind model.
 
 - **Step 1, load and validate (done).** `Solar Rad.` is the measured sunlight. It has no impossible values: no light in full darkness and nothing more than 20% above clear sky. The mean as measured is 4.69 kWh/m² per day over 328 full days, 67% of clear sky.
 - **A fixed object shades the sensor around midday.** On clear days the reading falls to 10–50% of normal when the sun is roughly south to south-southwest (about 185–215°) and below about 76° elevation. That is mostly 12:30–14:00, from November to mid-March; in April and May the sun passes above it. The readings are therefore too low in those months (see the report for the estimated loss).
@@ -219,6 +253,7 @@ Run with `python run_solar.py --step N` (1-5), after `run_wind.py` steps 1-4. It
   | SVR | 0.0315 | 0.93 | 84% | 100% |
   | XGBoost | 0.0320 | 0.93 | 84% | 99% |
   | LSTM | 0.0346 | 0.91 | 82% | 94% |
+  | MLP (added in step 6) | 0.0317 | 0.93 | 84% | 100% |
   | Same cloudiness as the last half-hour | 0.0352 | 0.91 | 79% | 100% |
   | Same energy as the last half-hour | 0.0465 | 0.84 | 62% | 99% |
   | Average weather | 0.0614 | 0.73 | 60% | 92% |
@@ -230,6 +265,8 @@ Run with `python run_solar.py --step N` (1-5), after `run_wind.py` steps 1-4. It
 - **Step 5, export (done).** `results/solar/sun_rose_export.json` has the same 16 sectors and layout as `results/wind_rose_export.json`.
   - *What-if check.* South at 10-15° stays the best fixed panel in all 12 scenarios (shadow correction on or off, two sky models, 10-20% other losses). Its yearly energy ranges from 1,251 to 1,489 kWh per kW.
   - *Before adding wind and solar.* The two exports scale to a year differently (the wind export stretches the recorded hours to 8,760; the solar one weights months by length), so both must be put on one basis first.
+- **Step 6, pvlib, Perez and MLP (done).** pvlib gives the same yearly energy within about 0.1%. The Perez sky model gives 0.5% more and the same best panel. The MLP ties with the random forest.
+- **Step 7, later-months test (done).** See [Accuracy](#accuracy).
 - Reports: `results/solar/step1_validation_report.txt`, `step2_energy_report.txt`, `step3_sun_rose_report.txt`, `step4_forecast_report.txt`, `step5_export_report.txt` (same folder).
 
 ## Combined wind + solar model
@@ -252,9 +289,9 @@ Run with `python run_combined.py --step N` (1-6), after `run_wind.py` steps 1-4 
   - Report: `results/combined/step2_mix_report.txt`.
 - **Step 3, layout (done).** Assumed sizes: 20 m tower, 8 m rotor, a 12 x 6 m panel field (about 7 kW), flat open ground.
   - *Panels go south of the turbine.* With a 10 m gap the turbine's shadow costs practically nothing; with 5 m it costs 0.1-1.3% of the year's energy. On the north side the same 5 m gap costs 1.1-7.1%. The low figure counts only the shaded area; the high one assumes any shade stops all direct light.
-  - *Keep the east and west sides open.* 82-88% of turbine energy comes with wind from the east side.
+  - *Keep the east and west sides open.* 82-88% of turbine energy comes with wind from the west side.
   - *A second turbine goes north of the first*, about 40 m (5 rotor diameters) away: 0.2% lost to wakes, against 17% for an east-west line.
-  - *The vane question does not change this.* If the vane is 180° off, the wind comes from the west instead, and the same layout is still right.
+  - *The vane correction does not change this.* The same layout came out before the 180° turn.
   - Report: `results/combined/step3_layout_report.txt`; figure: `results/combined/figures/step3_layout.png`; data: `results/combined/layout.json`.
 
 - **Step 4, web page (done).** Refreshes the Solar and Wind + solar tabs of `web/index.html`.
@@ -263,7 +300,7 @@ Run with `python run_combined.py --step N` (1-6), after `run_wind.py` steps 1-4 
   - The page holds only summaries (monthly totals, average days and table results), not the half-hourly readings.
 
 - **Step 5, both roses together (done).**
-  - *Weighted sum.* Wind and direct sunlight arriving from each direction, at three weights. East scores highest at equal weights (39 of 100), so keep the east side clear.
+  - *Weighted sum.* Wind and direct sunlight arriving from each direction, at three weights. West scores highest at equal weights (39 of 100), so keep the west side clear.
   - *Budget planner (MILP).* Picks whole numbers of 0.5 kW panels, 1 kW turbine units and 5 kWh batteries. Trying every combination on the whole record shows its picks are within 2.7 points of the best possible.
 
     | Budget (middle prices) | Panels | Turbine | Battery | Lab demand covered |
@@ -282,23 +319,24 @@ Run with `python run_combined.py --step N` (1-6), after `run_wind.py` steps 1-4 
 
 | Planned | Status |
 |---|---|
-| Range, relational and trend checks | Done. Trend checks flag rows only; long steady east winds were checked and the vane was not stuck |
-| Wind: Weibull, SVR, random forest, XGBoost, MLP, LSTM | Done. MLP and random forest are a statistical tie (test RMSE 22.4 and 22.6 kWh) |
-| Wind direction: von Mises | Done. 82% of energy in one narrow peak near 97 deg |
+| Range, relational and trend checks | Done. Trend checks flag rows only; the vane was not stuck, but it is mounted backwards and is corrected by 180° |
+| Wind: Weibull, SVR, random forest, XGBoost, MLP, LSTM | Done. MLP and random forest are a statistical tie (test RMSE 21.8 and 22.8 kWh) |
+| Wind direction: von Mises | Done. 82% of energy in one narrow peak near 277 deg (west) |
 | Solar: clear-sky, Erbs, isotropic, Perez, pvlib | Done. Our formulas match pvlib within about 0.1% on yearly energy; Perez gives 0.5% more and the same best panel |
 | Solar: SVR, random forest, XGBoost, MLP, LSTM | Done. MLP and random forest are a statistical tie |
 | Combine: weighted sum, MILP | Done, with assumed prices |
 | Rank candidate sites | Positions around one station only |
-| Holdout year | Not possible with about 15 months of data; 10 held-out weeks used instead |
+| Holdout year | Not possible with about 15 months of data; 10 held-out weeks, plus a test on the later months |
 | Sensitivity checks | Done |
 
 The MLPs were added after the test weeks had already been used for the other models.
 
 ### Overall recommendation
 
-Mostly solar: panels facing south at 10-15° tilt. Wind is optional and useful mainly in the monsoon: about 10% of the energy if there is a half-day battery. If a turbine is built, put the panels at least 5-10 m south of it and keep its east and west sides open. All of this rests on one station, a short record and assumed equipment, and it cannot say which location is best.
+Mostly solar: panels facing south at 10-15° tilt. Wind is optional and useful mainly in the monsoon: about 10% of the energy if there is a half-day battery. If a turbine is built, put the panels about 10 m south of it and keep its west side open first, then its east side. All of this rests on one station, a short record and assumed equipment, and it cannot say which location is best.
 
 ## Next steps
 
 1. Replace the assumed layout sizes with a real site plan (buildings, trees, available ground).
-2. Check the wind vane alignment at the station, and replace the assumed sensor height and turbine if real values become available.
+2. Look at the wind vane on site to confirm it is mounted backwards, and replace the assumed sensor height and turbine if real values become available.
+3. Replace the assumed prices with real quotes.

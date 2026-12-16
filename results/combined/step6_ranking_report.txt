@@ -52,7 +52,7 @@ Every position sees the same wind and sun (one station), so this ranks positions
 39              N      5           7.04                   2.68         9257.58                    no: shadow
 40             NW      5           7.18                  16.02         9243.98  no: shadow, blocks wind side
 
-=== Second turbine positions ranked, panels S of the first at 10 m (8 cases: sensor height, shear, vane as logged or reversed) ===
+=== Second turbine positions ranked, panels S of the first at 10 m (8 cases: sensor height, shear, vane corrected or as logged) ===
    second_turbine  spacing_D  metres  wake_loss_%_base  wake_loss_%_worst  extra_shadow_loss_%  total_kwh_year_base allowed  mean_rank_8_cases  worst_rank
 1               N          8    64.0              0.07               0.07                 0.00             12170.64     yes               1.50         1.5
 2               S          8    64.0              0.07               0.07                 0.00             12170.64     yes               1.50         1.5

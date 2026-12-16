@@ -6,10 +6,10 @@ Network: LSTM(units) on history -> concat current-step inputs -> Dense(32, relu)
 
 === Blocked CV on training weeks (RMSE kWh; the other models are in results/step5_cv_scores.txt) ===
  units    lr  cv_RMSE_kwh   sd  median_best_epoch
-    16 0.001    23.860001 3.61                 79
-    16 0.003    23.010000 3.92                 41
-    32 0.001    22.969999 2.88                 78
-    32 0.003    21.840000 2.66                 37
+    16 0.001    22.650000 2.27                 79
+    16 0.003    22.270000 2.81                 63
+    32 0.001    23.059999 3.55                 79
+    32 0.003    21.870001 2.12                 43
 
 === Chosen ===
-units 32, lr 0.003, 37 epochs; test predictions added to step 6
+units 32, lr 0.003, 43 epochs; test predictions added to step 6

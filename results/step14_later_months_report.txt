@@ -1,0 +1,37 @@
+
+=== Setup ===
+Train: 29 Nov 2023 to 19 Jul 2024 (10767 half-hours, 241 MWh). Test: 22 Sep 2024 to 17 Feb 2025 (5215 half-hours, 25.1 MWh).
+This is five and a half months, not a year, and mostly the calm season. Most of these rows were also used earlier for training the main models, so it is a second look at the same record, not new data.
+
+=== Later months ===
+                     RMSE_kwh  MAE_kwh     r2  total_err_%  RMSE_vs_persistence_%
+Weibull baseline       21.420   10.976 -0.527      150.618                 96.690
+Persistence (extra)    10.890    3.144  0.605        0.037                  0.000
+RandomForest            9.681    3.879  0.688       24.553                -11.108
+XGBoost                 9.556    3.844  0.696       23.768                -12.250
+MLP                     9.618    3.860  0.692       21.987                -11.683
+
+=== CV RMSE on the early months (kWh) ===
+RandomForest    25.06
+XGBoost         25.41
+MLP             24.79
+
+=== RMSE by month (kWh) ===
+RMSE_kwh  Weibull baseline  Persistence (extra)  RandomForest  XGBoost   MLP
+ts                                                                          
+2024-09               41.1                 30.4          26.6     26.3  26.4
+2024-10               31.5                  8.2           8.0      7.7   7.8
+2024-11                6.0                  4.7           4.1      4.1   4.0
+2024-12               11.0                 10.2           9.3      9.3   9.3
+2025-01                7.0                  6.1           5.2      5.2   5.3
+2025-02               10.1                  5.9           5.1      5.2   5.1
+
+=== Measured energy by month (MWh) ===
+ts
+2024-09    14.75
+2024-10     2.86
+2024-11     1.00
+2024-12     1.12
+2025-01     3.10
+2025-02     2.24
+Freq: M

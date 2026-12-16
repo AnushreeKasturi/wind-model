@@ -113,8 +113,9 @@ def build_step_features(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     out["ts_logged"] = df["ts_date_time"]  # uncorrected clock, kept for the step-4 split
     out["wind_speed"] = df["Wind Speed"]
     out["gust_speed"] = df["Hi Speed"]
-    out["wind_dir_deg"] = df["Wind Dir"]
-    out["sector"] = sector_of(df["Wind Dir"], n)
+    out["wind_dir_logged_deg"] = df["Wind Dir"]
+    out["wind_dir_deg"] = (df["Wind Dir"] + cfg["vane_turn_deg"]) % 360  # vane mounted backwards, see step 13
+    out["sector"] = sector_of(out["wind_dir_deg"], n)
     out["calm"] = df["Wind Speed"].eq(0)
     out["temp_c"] = df["Temp Out"]
     out["bar_sea_mmhg"] = df["Bar"]

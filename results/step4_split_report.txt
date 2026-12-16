@@ -1,6 +1,6 @@
 
 === Why this split ===
-The brief asked for the 2024 blocks as test. The record has only 5 contiguous blocks, and 2024 holds most of the rows and nearly all the energy, so training would never see the easterly monsoon regime. Agreed instead (user decision): cut each block into calendar weeks (Mon-Sun; fragments < 1 day merged into a neighbour), hold out every 5th week in time order starting at week 2 (deterministic, no shuffling), and purge 1 day(s) of rows on each side of every test week so neighbouring half-hours do not leak across. Weeks are cut on the logged clock, so the held-out rows stayed the same after the clock correction. Test rows are never used for features, tuning or model selection.
+The brief asked for the 2024 blocks as test. The record has only 5 contiguous blocks, and 2024 holds most of the rows and nearly all the energy, so training would never see the westerly monsoon regime. Agreed instead (user decision): cut each block into calendar weeks (Mon-Sun; fragments < 1 day merged into a neighbour), hold out every 5th week in time order starting at week 2 (deterministic, no shuffling), and purge 1 day(s) of rows on each side of every test week so neighbouring half-hours do not leak across. Weeks are cut on the logged clock, so the held-out rows stayed the same after the clock correction. Test rows are never used for features, tuning or model selection.
 
 === Rows and energy by role ===
          rows  rows_%  energy_mwh  energy_%  share_above_cut_in_%
@@ -83,22 +83,22 @@ ts
 
 === Steps per sector by role ===
 role   train  test  test_%
-0        110    34    23.6
-22.5     212    69    24.6
-45       320    89    21.8
-67.5     165    40    19.5
-90      1868   520    21.8
-112.5    639   189    22.8
-135      175    23    11.6
-157.5    319    64    16.7
-180      109    27    19.9
-202.5    127    37    22.6
-225      289    37    11.3
-247.5    304    31     9.3
-270     1634   509    23.8
-292.5    929   317    25.4
-315     2971   869    22.6
-337.5   1625   445    21.5
+0        109    27    19.9
+22.5     127    37    22.6
+45       289    37    11.3
+67.5     304    31     9.3
+90      1634   509    23.8
+112.5    929   317    25.4
+135     2971   869    22.6
+157.5   1625   445    21.5
+180      110    34    23.6
+202.5    212    69    24.6
+225      320    89    21.8
+247.5    165    40    19.5
+270     1868   520    21.8
+292.5    639   189    22.8
+315      175    23    11.6
+337.5    319    64    16.7
 
 === Blocked CV inside train (positional sizes) ===
       train_rows  val_rows  val_weeks

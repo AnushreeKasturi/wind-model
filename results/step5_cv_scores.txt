@@ -2,6 +2,6 @@
 model                                                                                                                                                                             
 Weibull baseline      15.256    33.503        4.019                                                                                                           -              0.000
 Persistence (extra)    8.207    23.259        0.002                                                                                                           -            -30.575
-SVR                    8.728    22.426       -9.554                {'regressor__svr__C': 10, 'regressor__svr__epsilon': 0.05, 'regressor__svr__gamma': 'scale'}            -33.064
-RandomForest           8.314    21.516       -2.003                                                {'max_depth': 8, 'max_features': 0.5, 'min_samples_leaf': 5}            -35.779
-XGBoost                8.498    21.258       -0.537  {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 3, 'min_child_weight': 10, 'subsample': 0.8}            -36.550
+SVR                    8.728    22.426       -9.553                {'regressor__svr__C': 10, 'regressor__svr__epsilon': 0.05, 'regressor__svr__gamma': 'scale'}            -33.064
+RandomForest           8.355    21.488       -1.010                                             {'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 5}            -35.863
+XGBoost                8.500    21.267       -0.544  {'colsample_bytree': 0.8, 'learning_rate': 0.03, 'max_depth': 3, 'min_child_weight': 10, 'subsample': 0.8}            -36.523

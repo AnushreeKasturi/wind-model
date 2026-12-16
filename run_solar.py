@@ -555,13 +555,45 @@ def step6() -> None:
     (RESULTS / "solar/step6_pvlib_mlp_report.txt").write_text("".join(report), encoding="utf-8")
 
 
+def step7() -> None:
+    """Train on the earlier months, test on the later ones (see run_wind.py step 14)."""
+    import warnings
+    from run_wind import EARLY_END, LATE_START
+    from sklearn.exceptions import ConvergenceWarning
+    warnings.filterwarnings("ignore", category=ConvergenceWarning)
+
+    d = pd.read_parquet(DATA / "clean/solar_clean.parquet")
+    t = pd.read_parquet(ROOT / "features/solar_target.parquet")
+    wind = pd.read_parquet(ROOT / "features/wind_features.parquet")
+    split = pd.read_parquet(ROOT / "features/wind_split.parquet")
+    cap = PANEL["rated_kw"] * CONFIG["step_hours"]
+    X, ref, _ = S.build_forecast_frame(d, t, wind, PANEL, CONFIG["step_hours"])
+    keep = (d["sun_elevation"] > 0) & ~t["estimated"] & X.notna().all(axis=1)
+    X, ref, y, sb = X[keep], ref[keep], t["energy_kwh"][keep], split["sub_block"][keep]
+    early, late = X.index < EARLY_END, X.index >= LATE_START
+    folds = M.blocked_cv_folds(sb[early], pd.Series("train", index=X.index)[early], CONFIG["cv_folds"], CONFIG["buffer_steps"])
+    p = pd.DataFrame({"y_true": y[late], "sub_block": sb[late]})
+    for name in ref:
+        p[name] = ref[name][late]
+    for name, est, grid in [*M.make_estimators(SEED), ("MLP", *M.make_mlp(SEED))]:
+        model, _, _, _ = M.tune_and_fit(name, est, grid, X[early], y[early], folds, SEED)
+        p[name] = np.clip(model.predict(X[late]), 0, cap)
+        print("  done", name, flush=True)
+    names = [c for c in p.columns if c not in ("y_true", "sub_block")]
+    report = [show("Setup", f"Train up to {X.index[early].max():%d %b %Y} ({early.sum()} daylight half-hours), test from "
+                            f"{X.index[late].min():%d %b %Y} to {X.index[late].max():%d %b %Y} ({late.sum()}). Not a full year.\n"
+                            "Shaded sun positions were learned from training weeks across the whole record, so the shadow mask is shared."),
+              show("Later months", S.forecast_scores(p, names, cap, "Same cloudiness").round(4))]
+    (RESULTS / "solar/step7_later_months_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6])
+    p.add_argument("--step", type=int, required=True, choices=[1, 2, 3, 4, 5, 6, 7])
     args = p.parse_args()
     set_seeds()
     pd.set_option("display.width", 170)
-    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6}[args.step]()
+    {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7}[args.step]()
 
 
 if __name__ == "__main__":

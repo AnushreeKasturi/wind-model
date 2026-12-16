@@ -251,7 +251,7 @@ def step3() -> None:
             sub = np.linspace(-9, 9, 5)  # spread each 22.5 deg sector over five directions
             for label, b in [("north-south line", 0), ("NE-SW line", 45), ("east-west line", 90), ("NW-SE line", 135)]:
                 for flip in (0, 180):
-                    pairs.append({"sensor_m": s_m, "shear": round(a, 2), "pair": label, "vane": "as logged" if not flip else "reversed",
+                    pairs.append({"sensor_m": s_m, "shear": round(a, 2), "pair": label, "vane": "corrected" if not flip else "as logged",
                                   **{f"{n}D": np.mean([L.wake_loss(v[has], sec[has] * 22.5 + flip + o, w[has], curve, b, n,
                                                                    LAYOUT["rotor_diameter_m"]) for o in sub]) for n in (3, 5, 8, 10)}})
     report.append(show("Share of turbine energy by the side the wind comes from, %", pd.DataFrame(rep_).round(1).to_string(index=False)))
@@ -259,7 +259,7 @@ def step3() -> None:
     base = pw[(pw["sensor_m"] == 10) & (pw["shear"] == 0.14)].drop(columns=["sensor_m", "shear"])
     report.append(show("If there are two turbines: % of the pair's energy lost to wakes, by line and spacing in rotor diameters "
                        f"(1D = {LAYOUT['rotor_diameter_m']:g} m)", base.round(1).to_string(index=False)))
-    rng_ = pw[pw["vane"] == "as logged"].groupby("pair", sort=False)[["3D", "5D", "8D", "10D"]].agg(["min", "max"])
+    rng_ = pw[pw["vane"] == "corrected"].groupby("pair", sort=False)[["3D", "5D", "8D", "10D"]].agg(["min", "max"])
     report.append(show("   Range over the four wind assumptions", rng_.round(1)))
 
     half = ns / 2
@@ -663,7 +663,7 @@ def step6() -> None:
     b_["mean_rank_8_cases"], b_["worst_rank"] = rk.mean(), rk.max()
     b_ = b_.sort_values(["mean_rank_8_cases", "metres"]).reset_index()
     b_.index += 1
-    report.append(show(f"Second turbine positions ranked, panels {best['panels_on_side']} of the first at {best['gap_m']:g} m (8 cases: sensor height, shear, vane as logged or reversed)",
+    report.append(show(f"Second turbine positions ranked, panels {best['panels_on_side']} of the first at {best['gap_m']:g} m (8 cases: sensor height, shear, vane corrected or as logged)",
                        b_.round(2).to_string()))
     rep = {"rules_assumed": RANK, "panels": a_.round(2).reset_index(names="rank").to_dict(orient="records"),
            "second_turbine": b_.round(2).reset_index(names="rank").to_dict(orient="records"),

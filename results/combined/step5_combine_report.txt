@@ -2,22 +2,22 @@
 === Weighted sum of the two roses: % of energy ARRIVING from each direction (how much an obstacle there would cost) ===
            wind   sun  score, wind weight 0.25  score, wind weight 0.5  score, wind weight 0.75
 direction                                                                                      
-N           0.0   1.3                      1.0                     0.6                      0.3
-NNE         0.0   0.4                      0.3                     0.2                      0.1
-NE          0.2   1.8                      1.4                     1.0                      0.6
-ENE         0.3   7.7                      5.8                     4.0                      2.2
-E          70.0   8.7                     24.0                    39.3                     54.7
-ESE        13.7  12.1                     12.5                    12.9                     13.3
-SE          1.3  10.5                      8.2                     5.9                      3.6
-SSE         1.4   7.4                      5.9                     4.4                      2.9
-S           0.7   5.9                      4.6                     3.3                      2.0
-SSW         0.8   5.8                      4.6                     3.3                      2.1
-SW          0.9   9.7                      7.5                     5.3                      3.1
-WSW         0.1  12.0                      9.0                     6.1                      3.1
-W           3.9   7.7                      6.7                     5.8                      4.8
-WNW         0.8   6.8                      5.3                     3.8                      2.3
-NW          4.0   1.4                      2.1                     2.7                      3.4
-NNW         1.7   0.9                      1.1                     1.3                      1.5
+N           0.7   1.3                      1.1                     1.0                      0.8
+NNE         0.8   0.4                      0.5                     0.6                      0.7
+NE          0.9   1.8                      1.6                     1.4                      1.1
+ENE         0.1   7.7                      5.8                     3.9                      2.0
+E           3.9   8.7                      7.5                     6.3                      5.1
+ESE         0.8  12.1                      9.2                     6.4                      3.6
+SE          4.0  10.5                      8.9                     7.3                      5.7
+SSE         1.7   7.4                      6.0                     4.6                      3.2
+S           0.0   5.9                      4.4                     3.0                      1.5
+SSW         0.0   5.8                      4.4                     2.9                      1.5
+SW          0.2   9.7                      7.3                     5.0                      2.6
+WSW         0.3  12.0                      9.1                     6.2                      3.2
+W          70.0   7.7                     23.3                    38.9                     54.5
+WNW        13.7   6.8                      8.5                    10.3                     12.0
+NW          1.3   1.4                      1.4                     1.3                      1.3
+NNW         1.4   0.9                      1.0                     1.1                      1.3
 Wind = turbine energy by the direction it blows from. Sun = direct sunlight by the direction it shines from.
 The weight is a choice, not a result, so three are shown.
 
