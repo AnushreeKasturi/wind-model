@@ -26,6 +26,7 @@ python run_all.py                  # every step in the right order, about an hou
 python run_all.py run_wind.py 7    # resume from a given step
 python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7)
 python -m pytest                   # quick checks of the formulas, no data needed
+python make_graphs.py              # summary graphs from saved results, in results/summary_figures/
 ```
 
 Each step stops so its output can be reviewed. Choices not yet made sit as `None` in `CONFIG` in `run_wind.py`, and any step that needs one stops instead of guessing.
@@ -233,6 +234,20 @@ All figures below are on the 10 held-out test weeks (3,296 half-hours, 981 of th
 - **West leads every time:** it is the top sector in 100% of resamples, and in both halves of the record (65% in Nov 2023 – Jun 2024, 78% in Jul 2024 – Feb 2025).
 - **The assumptions change the share, not the ranking:** across the step-7 scenarios, west's share is 55–70%.
 - **Not covered:** the exact vane alignment, uncertain by about 20° (one sector) after the 180° correction.
+
+## Summary graphs
+
+Made by `python make_graphs.py` from the saved results (run after `run_all.py`).
+
+![R² by model, wind and solar](results/summary_figures/1_r2_by_model.png)
+![RMSE by model, wind and solar](results/summary_figures/2_rmse_by_model.png)
+![RMSE gain over the simple guess, test weeks and later months](results/summary_figures/3_gain_over_simple_guess.png)
+![Share of half-hours in the right class](results/summary_figures/4_class_accuracy.png)
+![Wind forecasts within 25 percent, all half-hours and producing ones](results/summary_figures/5_wind_within_25pct.png)
+![Yearly energy per kW, solar and wind](results/summary_figures/6_energy_per_kw.png)
+![Wind time share and energy share by direction](results/summary_figures/7_wind_time_vs_energy.png)
+
+- The wind RMSE is for a turbine of about 1,500 kW and the solar RMSE is per 1 kW of panels, so compare them only within each panel.
 
 ## Limits
 
