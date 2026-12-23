@@ -3,6 +3,7 @@
     python run_dsm.py --step 1    # hourly data, assumed demand, archived day-ahead weather forecasts
     python run_dsm.py --step 2    # day-ahead 10/50/90% forecasts of solar and demand
     python run_dsm.py --step 3    # flexible-load scheduling: deterministic vs uncertainty-aware
+    python run_dsm.py --step 4    # calibrated intervals, and how interval coverage changes the scheduling
 
 Needs run_solar.py step 2 (features/solar_target.parquet).
 """
@@ -402,10 +403,175 @@ def step3() -> None:
     fig.savefig(FIG / "step3_scheduling.png", dpi=150)
 
 
+# ---------------------------------------------------------------- step 4
+LEVELS = [0.5, 0.65, 0.8, 0.9, 0.95]   # target coverage of the calibrated interval
+WINDOW_DAYS = 30                       # rolling calibration window (past days only)
+
+
+def calibrated_forecasts(h: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """XGBoost trained on the training days only, so the validation and test days are both
+    out of sample. For each test day the 10-90% interval is widened or narrowed by rolling
+    conformalised quantile regression on the previous WINDOW_DAYS days (validation days at first)."""
+    import xgboost as xgb
+    role = h["role"]
+    fit, val = role == "train", role == "validation"
+    out = pd.DataFrame(index=h.index)
+    params = {}
+    for target, (col, X) in TARGETS.items():
+        best = fit_xgb(h, target, fit, val)
+        params[target] = best[1]
+        m = xgb.XGBRegressor(objective="reg:quantileerror", quantile_alpha=np.array(D.QUANTILES),
+                             learning_rate=0.05, subsample=0.8, colsample_bytree=0.8, random_state=SEED,
+                             n_jobs=4, **best[1]).fit(h.loc[fit, X], h.loc[fit, col])
+        q = D.sort_quantiles(m.predict(h[X]))
+        if target == "pv":
+            q = np.clip(q, 0, None) * (h["clear_wm2"] > 0).to_numpy()[:, None]
+        for i, n in enumerate(("q10", "q50", "q90")):
+            out[f"{target}_{n}"] = q[:, i]
+    out["pv_norm"] = (h["clear_wm2"] / 1000).clip(lower=0.05)
+    out["pv_actual"], out["demand_actual"] = h["pv_kwh_per_kw"], h["demand_kw"]
+    out["temp_c"], out["clear_wm2"], out["role"] = h["temp_c"], h["clear_wm2"], role
+    out["lit"] = h["clear_wm2"] > 0
+    out["pv_score"] = D.conformity_scores(out["pv_actual"], out["pv_q10"], out["pv_q90"], out["pv_norm"])
+    out["demand_score"] = D.conformity_scores(out["demand_actual"], out["demand_q10"], out["demand_q90"])
+    days = np.sort(out.index.normalize().unique())
+    pool = out[out["role"] != "train"]
+    for d in days[np.isin(days, out.index[out["role"] == "test"].normalize())]:
+        past = pool[pool.index < d]
+        recent = past[past.index.normalize().isin(np.sort(past.index.normalize().unique())[-WINDOW_DAYS:])]
+        today = out.index.normalize() == d
+        for lev in LEVELS:
+            for target in TARGETS:
+                sc = recent.loc[recent["lit"], f"{target}_score"] if target == "pv" else recent[f"{target}_score"]
+                off = D.conformal_offset(sc.to_numpy(), lev)
+                norm = out.loc[today, "pv_norm"] if target == "pv" else 1.0
+                lo = out.loc[today, f"{target}_q10"] - off * norm
+                hi = out.loc[today, f"{target}_q90"] + off * norm
+                mid = out.loc[today, f"{target}_q50"]
+                lo, hi = np.minimum(lo, mid), np.maximum(hi, mid)
+                if target == "pv":
+                    lo, hi = lo.clip(lower=0) * out.loc[today, "lit"], hi.clip(lower=0) * out.loc[today, "lit"]
+                out.loc[today, f"{target}_lo_{lev}"], out.loc[today, f"{target}_hi_{lev}"] = lo, hi
+    return out[out["role"] == "test"], params
+
+
+def step4() -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    set_seeds()
+    h = add_calendar(pd.read_parquet(ROOT / "features/dsm_hourly.parquet"))
+    f, params = calibrated_forecasts(h)
+    lit = f["lit"]
+    variants = {"Uncalibrated 10-90%": ("q10", "q90")} | {f"Calibrated to {int(l * 100)}%": (f"lo_{l}", f"hi_{l}")
+                                                          for l in LEVELS}
+    cov = []
+    for name, (a, b) in variants.items():
+        row = {"variant": name}
+        for target in TARGETS:
+            m = lit if target == "pv" else pd.Series(True, index=f.index)
+            y, lo, hi = f.loc[m, f"{target}_actual"], f.loc[m, f"{target}_{a}"], f.loc[m, f"{target}_{b}"]
+            cap = SYSTEM["pv_kw"] if target == "pv" else 1.0
+            row[f"{target}_coverage_%"] = 100 * ((y >= lo) & (y <= hi)).mean()
+            row[f"{target}_width_kw"] = cap * (hi - lo).mean()
+        cov.append(row)
+    cov = pd.DataFrame(cov).set_index("variant")
+
+    pv_kw, shape, price = SYSTEM["pv_kw"], demand_shape(), price_curve()
+    rows = []
+    for d, g in f.groupby(f.index.normalize()):
+        pv_act = g["pv_actual"].to_numpy() * pv_kw
+        dem_act = g["demand_actual"].to_numpy()
+        drop = pv_act.copy()
+        drop[11:14] *= 0.3
+        cases = {"Normal": (pv_act, dem_act),
+                 "Heat event (+5 deg C, not forecast)": (pv_act * (1 - 0.0041 * 5),
+                                                         D.build_demand(shape, g.index, g["temp_c"] + 5.0, DEMAND).to_numpy()),
+                 "Sudden PV drop (70% for 11-14 h)": (drop, dem_act)}
+        mid_pv = np.clip(g["pv_q50"].to_numpy() * pv_kw, 0, pv_kw)
+        mid_dem = g["demand_q50"].to_numpy()
+        plans = {"No DSM": (D.no_dsm_schedule(APPS), None, None)}
+        det = D.plan_day(mid_pv, mid_dem, [1.0], price, APPS, BATTERY, COST)
+        plans["Deterministic"] = (det["x"], det["soc"][0], det["peak_limit"])
+        for name, (a, b) in variants.items():
+            pv_s = np.clip(np.stack([g[f"pv_{a}"], g["pv_q50"], g[f"pv_{b}"]]).astype(float) * pv_kw, 0, pv_kw)
+            dem_s = np.stack([g[f"demand_{b}"], g["demand_q50"], g[f"demand_{a}"]]).astype(float)
+            p = D.plan_day(pv_s, dem_s, SCENARIO_WEIGHTS, price, APPS, BATTERY, COST)
+            plans[name] = (p["x"], p["soc"][1], p["peak_limit"])
+        ratio = g["pv_actual"].sum() / max(g["clear_wm2"].sum() / 1000, 1e-9)
+        for case, (pv_a, dem_a) in cases.items():
+            for m, (x, soc, lim) in plans.items():
+                r = D.operate_day(pv_a, dem_a, x, APPS, BATTERY, price, COST, soc, lim)
+                rows.append({"day": d, "case": case, "method": m, "day_ratio": ratio,
+                             **{k: v for k, v in r.items() if not isinstance(v, np.ndarray)}})
+    r = pd.DataFrame(rows)
+    normal = r[r["case"] == "Normal"]
+    cloudy = normal[normal["day_ratio"] <= normal["day_ratio"].quantile(1 / 3)].assign(case="Cloudy days (bottom third)")
+    order = ["Normal", "Cloudy days (bottom third)", "Heat event (+5 deg C, not forecast)", "Sudden PV drop (70% for 11-14 h)"]
+    allr = pd.concat([r, cloudy])
+    methods = ["No DSM", "Deterministic", *variants]
+    summ = []
+    for case in order:
+        g = allr[allr["case"] == case]
+        base = g[g["method"] == "No DSM"]
+        for m in methods[1:]:
+            s = g[g["method"] == m]
+            summ.append({"case": case, "method": m, "cost_saving_%": 100 * (1 - s["cost"].sum() / base["cost"].sum()),
+                         "peak_reduction_%": 100 * (1 - s["peak_kw"].mean() / base["peak_kw"].mean()),
+                         "days_with_violation_%": 100 * (s["violation_hours"] > 0).mean(),
+                         "violation_hours_per_day": s["violation_hours"].mean(),
+                         "violation_kwh_per_day": s["violation_kwh"].mean()})
+    summ = pd.DataFrame(summ)
+    report = [f"{normal['day'].nunique()} test days. XGBoost trained on the training days only ({params}); the validation "
+              f"days and earlier test days calibrate each test day's interval (rolling {WINDOW_DAYS}-day conformalised quantile "
+              "regression; solar errors are divided by clear-sky sunlight). The median forecast is not changed, so the "
+              "deterministic plan is the same for every variant. The uncertainty-aware plan uses the interval ends as its "
+              "low and high scenarios (weights 0.3/0.4/0.3).\n"]
+    pd.set_option("display.width", 250)
+    report.append(show("Interval coverage on the test days (solar: daylight hours)", cov.round(1)))
+    report.append(show("Scheduling for each interval", summ.set_index(["case", "method"]).round(2)))
+    (OUT / "step4_calibration_report.txt").write_text("".join(report), encoding="utf-8")
+    json.dump({"coverage": cov.round(2).reset_index().to_dict("records"),
+               "scheduling": [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in x.items()}
+                              for x in summ.to_dict("records")]}, open(OUT / "dsm_calibration.json", "w"), indent=1)
+
+    FIG.mkdir(parents=True, exist_ok=True)
+    fig, ax = plt.subplots(1, 3, figsize=(15, 4.4))
+    cal = cov.drop(index="Uncalibrated 10-90%")
+    tgt = [100 * l for l in LEVELS]
+    ax[0].plot([45, 100], [45, 100], color="#bbbbbb", lw=1, label="perfect calibration")
+    ax[0].plot(tgt, cal["pv_coverage_%"], "o-", color="#F58518", label="solar")
+    ax[0].plot(tgt, cal["demand_coverage_%"], "s-", color="#4C78A8", label="demand")
+    ax[0].plot(80, cov.loc["Uncalibrated 10-90%", "pv_coverage_%"], "x", color="#F58518", ms=10, mew=2,
+               label="solar, uncalibrated 10-90%")
+    ax[0].set_xlabel("target coverage (%)")
+    ax[0].set_ylabel("actual coverage on test days (%)")
+    ax[0].set_title("Calibration")
+    ax[0].legend(frameon=False, fontsize=8)
+    colors = {"Normal": "#4C78A8", "Cloudy days (bottom third)": "#72B7B2",
+              "Heat event (+5 deg C, not forecast)": "#E45756", "Sudden PV drop (70% for 11-14 h)": "#F58518"}
+    for k, (col, lab) in enumerate([("days_with_violation_%", "days above the planned peak (%)"),
+                                    ("cost_saving_%", "cost saving vs no DSM (%)")]):
+        a = ax[k + 1]
+        for case in order:
+            s = summ[summ["case"] == case].set_index("method")
+            y = [s.loc[f"Calibrated to {int(l * 100)}%", col] for l in LEVELS]
+            a.plot(cal["pv_coverage_%"], y, "o-", color=colors[case], label=case.split(" (")[0])
+            a.axhline(s.loc["Deterministic", col], color=colors[case], ls=":", lw=1)
+        a.set_xlabel("actual solar interval coverage (%)")
+        a.set_ylabel(lab)
+    ax[1].set_title("Violations (dotted: deterministic plan)")
+    ax[2].set_title("Cost (dotted: deterministic plan)")
+    ax[1].legend(frameon=False, fontsize=8)
+    fig.tight_layout()
+    fig.savefig(FIG / "step4_calibration.png", dpi=150)
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--step", type=int, required=True)
-    {1: step1, 2: step2, 3: step3}[p.parse_args().step]()
+    {1: step1, 2: step2, 3: step3, 4: step4}[p.parse_args().step]()
 
 
 if __name__ == "__main__":

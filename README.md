@@ -11,7 +11,7 @@ Wind, solar and combined energy model for a student project. It turns weather-st
 - **Most of the wind energy comes from the west.** West gives about 70% of the turbine energy (likely range 57–78%), mainly in May–September. The wind blows most often from the south-east, but those winds carry little energy.
 - **The station's wind vane is mounted backwards.** Two public weather datasets match the logged directions only after a 180° turn, which is applied everywhere. See [Wind vane](#wind-vane-corrected).
 - **Forecasting the next half-hour of wind.** MLP and random forest are too close to separate (R² 0.82 and 0.80 on 10 held-out weeks). Their RMSE is 42–44% lower than the Weibull baseline's, but only 7–11% lower than simply repeating the last half-hour.
-- **Demand-side management (S6 plan).** Day-ahead 10/50/90% forecasts and flexible-load scheduling cut the assumed daily cost by about 11% and the peak by 35–40%. Planning for forecast uncertainty almost removes the hours above the planned peak (from 41–44% of days to 14% when the weather turns out worse than forecast). See [Demand-side management](#demand-side-management-s6-plan).
+- **Demand-side management (S6 plan).** Day-ahead 10/50/90% forecasts and flexible-load scheduling cut the assumed daily cost by about 11% and the peak by 35–40%. Planning for forecast uncertainty almost removes the hours above the planned peak (from 41–44% of days to 14% when the weather turns out worse than forecast). Calibrating the forecast ranges cuts that further, to about 6%. See [Demand-side management](#demand-side-management-s6-plan).
 - **Main caveats.** One station, about 15 months with gaps, and an assumed sensor height, turbine, panel and prices. See [Limits](#limits).
 
 ![Measured wind rose: how often the wind blows from each direction, and each direction's share of wind energy](results/figures/step2_wind_rose_measured.png)
@@ -25,7 +25,7 @@ pip install -r requirements.txt
 # put the source files in data/raw/ (see Data), then:
 python run_all.py                  # every step in the right order, about an hour
 python run_all.py run_wind.py 7    # resume from a given step
-python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7, run_dsm 1-3)
+python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7, run_dsm 1-4)
 python -m pytest                   # quick checks of the formulas, no data needed
 python make_graphs.py              # summary graphs from saved results, in results/summary_figures/
 ```
@@ -443,7 +443,7 @@ Mostly solar: panels facing south at 10-15° tilt. Wind is optional and useful m
 *Solar: 20 kW array, daylight hours only.*
 
 - XGBoost has the lowest error for both solar and demand.
-- **The solar intervals are too narrow.** They cover only 62% of actual values instead of 80%, because the models were trained on January–September and tested on October–February. Calibrating them on recent days is the obvious next step.
+- **The solar intervals are too narrow.** They cover only 62% of actual values instead of 80%, because the models were trained on January–September and tested on October–February. Step 4 calibrates them.
 - Demand is easy to forecast here because the assumed demand depends only on the calendar and temperature.
 
 ![Day-ahead solar and demand forecasts with 10-90% bands for one test week](results/dsm/figures/step2_forecast_bands.png)
@@ -478,6 +478,27 @@ Mostly solar: panels facing south at 10-15° tilt. Wind is optional and useful m
 
 ![Cost saving, peak reduction, violations and solar use for each test case and method](results/dsm/figures/step3_scheduling.png)
 
+**Step 4, calibrated intervals and what they are worth.** This links forecast quality to scheduling, the plan's research question.
+- *Method.* XGBoost is retrained on the training days only, so the validation and test days are both unseen. For each test day, the 10–90% interval is widened or narrowed by conformalised quantile regression on the previous 30 days, so only past days are used and the interval adapts to the season. Solar errors are divided by clear-sky sunlight, so the correction is smaller near dawn and dusk. The interval is calibrated to five target coverages (50–95%). Each version is then used as the low and high scenarios of the uncertainty-aware plan. The median forecast is not changed, so the deterministic plan is the same for every version.
+
+| Solar interval (test days) | Actual coverage | Width | Heat event: days above planned peak | Sudden PV drop: days above planned peak | Normal: peak reduction |
+|---|---|---|---|---|---|
+| Deterministic plan (no interval) | – | – | 56% | 49% | 42% |
+| Uncalibrated 10–90% | 62% | 3.1 kW | 19% | 11% | 36% |
+| Calibrated to 50% | 50% | 2.4 kW | 26% | 18% | 38% |
+| Calibrated to 65% | 65% | 3.2 kW | 16% | 9% | 36% |
+| **Calibrated to 80%** | **81%** | **4.4 kW** | **6%** | **6%** | **33%** |
+| Calibrated to 90% | 90% | 5.9 kW | 5% | 2% | 29% |
+| Calibrated to 95% | 94% | 7.0 kW | 3% | 2% | 26% |
+
+- **Calibration works.** Solar coverage matches the target within 1 point (62% becomes 81% for an 80% target). Demand matches from 80% up. Below that it stays a little high, because the interval is never allowed to shrink past the median.
+- **Better-calibrated intervals cut peak violations.** When the weather turns out worse than forecast, days above the planned peak fall from 19% (uncalibrated) to 6% (calibrated to 80%) in a heat event, and from 11% to 6% for a sudden PV drop. This is against 49–56% for the deterministic plan.
+- **They also save money in those cases.** Cost saving rises from 9.0% to 9.3% in a heat event and from 12.3% to 12.7% for a PV drop, because fewer emergency peaks are paid for. In normal weather cost hardly changes (10.4–10.7%).
+- **The price is a smaller planned peak reduction**, from 36% to 33% at 80% and 26% at 95%, because the plan keeps more grid headroom. A coverage of about 80–90% is a good balance here.
+- These numbers come from a model trained without the validation days, so they differ slightly from step 3. Report: `results/dsm/step4_calibration_report.txt`.
+
+![Calibration of the intervals, and how interval coverage changes violations and cost](results/dsm/figures/step4_calibration.png)
+
 **How the S6 plan maps to the project**
 
 | Plan item | Where |
@@ -486,7 +507,7 @@ Mostly solar: panels facing south at 10-15° tilt. Wind is optional and useful m
 | Weather, PV and demand data, preprocessing and time alignment | `run_solar.py` steps 1–2 (clock and shadow fixes), `run_dsm.py` step 1 |
 | Demand forecasting with an LSTM or GRU | `run_dsm.py` step 2 (GRU, LSTM, XGBoost, persistence) |
 | 10th, 50th and 90th percentiles with quantile loss | `run_dsm.py` step 2 |
-| Prediction intervals and scenarios | step 2 (coverage, width), step 3 (three weighted scenarios) |
+| Prediction intervals and scenarios | step 2 (coverage, width), step 3 (three weighted scenarios), step 4 (calibration) |
 | Flexible-load scheduling (on/off, windows, run hours) and the cost objective | `src/dsm.py` `plan_day` |
 | Battery state of charge and power balance | `src/dsm.py` `plan_day` and `operate_day` |
 | Deterministic, then uncertainty-aware scheduling | `run_dsm.py` step 3 |
@@ -507,4 +528,4 @@ Mostly solar: panels facing south at 10-15° tilt. Wind is optional and useful m
 1. Replace the assumed layout sizes with a real site plan (buildings, trees, available ground).
 2. Look at the wind vane on site to confirm it is mounted backwards, and replace the assumed sensor height and turbine if real values become available.
 3. Replace the assumed prices with real quotes.
-4. Replace the assumed demand, tariff and flexible loads with real campus values, and calibrate the solar forecast intervals (they cover 62%, not 80%).
+4. Replace the assumed demand, tariff and flexible loads with real campus values.

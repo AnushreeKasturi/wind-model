@@ -1,0 +1,300 @@
+{
+ "coverage": [
+  {
+   "variant": "Uncalibrated 10-90%",
+   "pv_coverage_%": 62.09,
+   "pv_width_kw": 3.05,
+   "demand_coverage_%": 85.7,
+   "demand_width_kw": 0.87
+  },
+  {
+   "variant": "Calibrated to 50%",
+   "pv_coverage_%": 49.54,
+   "pv_width_kw": 2.41,
+   "demand_coverage_%": 73.95,
+   "demand_width_kw": 0.85
+  },
+  {
+   "variant": "Calibrated to 65%",
+   "pv_coverage_%": 64.7,
+   "pv_width_kw": 3.21,
+   "demand_coverage_%": 77.81,
+   "demand_width_kw": 0.85
+  },
+  {
+   "variant": "Calibrated to 80%",
+   "pv_coverage_%": 80.45,
+   "pv_width_kw": 4.38,
+   "demand_coverage_%": 81.4,
+   "demand_width_kw": 0.85
+  },
+  {
+   "variant": "Calibrated to 90%",
+   "pv_coverage_%": 89.72,
+   "pv_width_kw": 5.86,
+   "demand_coverage_%": 89.96,
+   "demand_width_kw": 0.97
+  },
+  {
+   "variant": "Calibrated to 95%",
+   "pv_coverage_%": 94.1,
+   "pv_width_kw": 7.0,
+   "demand_coverage_%": 94.04,
+   "demand_width_kw": 1.26
+  }
+ ],
+ "scheduling": [
+  {
+   "case": "Normal",
+   "method": "Deterministic",
+   "cost_saving_%": 10.475,
+   "peak_reduction_%": 42.113,
+   "days_with_violation_%": 6.316,
+   "violation_hours_per_day": 0.189,
+   "violation_kwh_per_day": 0.305
+  },
+  {
+   "case": "Normal",
+   "method": "Uncalibrated 10-90%",
+   "cost_saving_%": 10.666,
+   "peak_reduction_%": 36.466,
+   "days_with_violation_%": 0.0,
+   "violation_hours_per_day": 0.0,
+   "violation_kwh_per_day": 0.0
+  },
+  {
+   "case": "Normal",
+   "method": "Calibrated to 50%",
+   "cost_saving_%": 10.653,
+   "peak_reduction_%": 37.643,
+   "days_with_violation_%": 1.053,
+   "violation_hours_per_day": 0.021,
+   "violation_kwh_per_day": 0.026
+  },
+  {
+   "case": "Normal",
+   "method": "Calibrated to 65%",
+   "cost_saving_%": 10.627,
+   "peak_reduction_%": 35.966,
+   "days_with_violation_%": 0.0,
+   "violation_hours_per_day": 0.0,
+   "violation_kwh_per_day": 0.0
+  },
+  {
+   "case": "Normal",
+   "method": "Calibrated to 80%",
+   "cost_saving_%": 10.644,
+   "peak_reduction_%": 33.272,
+   "days_with_violation_%": 0.0,
+   "violation_hours_per_day": 0.0,
+   "violation_kwh_per_day": 0.0
+  },
+  {
+   "case": "Normal",
+   "method": "Calibrated to 90%",
+   "cost_saving_%": 10.532,
+   "peak_reduction_%": 29.48,
+   "days_with_violation_%": 0.0,
+   "violation_hours_per_day": 0.0,
+   "violation_kwh_per_day": 0.0
+  },
+  {
+   "case": "Normal",
+   "method": "Calibrated to 95%",
+   "cost_saving_%": 10.42,
+   "peak_reduction_%": 26.053,
+   "days_with_violation_%": 0.0,
+   "violation_hours_per_day": 0.0,
+   "violation_kwh_per_day": 0.0
+  },
+  {
+   "case": "Cloudy days (bottom third)",
+   "method": "Deterministic",
+   "cost_saving_%": 9.98,
+   "peak_reduction_%": 47.788,
+   "days_with_violation_%": 18.75,
+   "violation_hours_per_day": 0.562,
+   "violation_kwh_per_day": 0.904
+  },
+  {
+   "case": "Cloudy days (bottom third)",
+   "method": "Uncalibrated 10-90%",
+   "cost_saving_%": 10.735,
+   "peak_reduction_%": 40.979,
+   "days_with_violation_%": 0.0,
+   "violation_hours_per_day": 0.0,
+   "violation_kwh_per_day": 0.0
+  },
+  {
+   "case": "Cloudy days (bottom third)",
+   "method": "Calibrated to 50%",
+   "cost_saving_%": 10.623,
+   "peak_reduction_%": 42.436,
+   "days_with_violation_%": 3.125,
+   "violation_hours_per_day": 0.062,
+   "violation_kwh_per_day": 0.076
+  },
+  {
+   "case": "Cloudy days (bottom third)",
+   "method": "Calibrated to 65%",
+   "cost_saving_%": 10.753,
+   "peak_reduction_%": 40.941,
+   "days_with_violation_%": 0.0,
+   "violation_hours_per_day": 0.0,
+   "violation_kwh_per_day": 0.0
+  },
+  {
+   "case": "Cloudy days (bottom third)",
+   "method": "Calibrated to 80%",
+   "cost_saving_%": 10.903,
+   "peak_reduction_%": 38.642,
+   "days_with_violation_%": 0.0,
+   "violation_hours_per_day": 0.0,
+   "violation_kwh_per_day": 0.0
+  },
+  {
+   "case": "Cloudy days (bottom third)",
+   "method": "Calibrated to 90%",
+   "cost_saving_%": 10.905,
+   "peak_reduction_%": 36.484,
+   "days_with_violation_%": 0.0,
+   "violation_hours_per_day": 0.0,
+   "violation_kwh_per_day": 0.0
+  },
+  {
+   "case": "Cloudy days (bottom third)",
+   "method": "Calibrated to 95%",
+   "cost_saving_%": 10.814,
+   "peak_reduction_%": 33.592,
+   "days_with_violation_%": 0.0,
+   "violation_hours_per_day": 0.0,
+   "violation_kwh_per_day": 0.0
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "method": "Deterministic",
+   "cost_saving_%": 7.554,
+   "peak_reduction_%": 38.262,
+   "days_with_violation_%": 55.789,
+   "violation_hours_per_day": 1.874,
+   "violation_kwh_per_day": 5.819
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "method": "Uncalibrated 10-90%",
+   "cost_saving_%": 8.998,
+   "peak_reduction_%": 42.874,
+   "days_with_violation_%": 18.947,
+   "violation_hours_per_day": 0.389,
+   "violation_kwh_per_day": 1.002
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "method": "Calibrated to 50%",
+   "cost_saving_%": 8.766,
+   "peak_reduction_%": 42.516,
+   "days_with_violation_%": 26.316,
+   "violation_hours_per_day": 0.579,
+   "violation_kwh_per_day": 1.741
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "method": "Calibrated to 65%",
+   "cost_saving_%": 9.032,
+   "peak_reduction_%": 42.724,
+   "days_with_violation_%": 15.789,
+   "violation_hours_per_day": 0.326,
+   "violation_kwh_per_day": 0.899
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "method": "Calibrated to 80%",
+   "cost_saving_%": 9.325,
+   "peak_reduction_%": 41.814,
+   "days_with_violation_%": 6.316,
+   "violation_hours_per_day": 0.168,
+   "violation_kwh_per_day": 0.474
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "method": "Calibrated to 90%",
+   "cost_saving_%": 9.509,
+   "peak_reduction_%": 39.215,
+   "days_with_violation_%": 5.263,
+   "violation_hours_per_day": 0.105,
+   "violation_kwh_per_day": 0.245
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "method": "Calibrated to 95%",
+   "cost_saving_%": 9.629,
+   "peak_reduction_%": 36.773,
+   "days_with_violation_%": 3.158,
+   "violation_hours_per_day": 0.053,
+   "violation_kwh_per_day": 0.093
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "method": "Deterministic",
+   "cost_saving_%": 11.223,
+   "peak_reduction_%": 55.372,
+   "days_with_violation_%": 49.474,
+   "violation_hours_per_day": 1.726,
+   "violation_kwh_per_day": 3.214
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "method": "Uncalibrated 10-90%",
+   "cost_saving_%": 12.343,
+   "peak_reduction_%": 55.593,
+   "days_with_violation_%": 10.526,
+   "violation_hours_per_day": 0.274,
+   "violation_kwh_per_day": 0.527
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "method": "Calibrated to 50%",
+   "cost_saving_%": 12.136,
+   "peak_reduction_%": 55.93,
+   "days_with_violation_%": 17.895,
+   "violation_hours_per_day": 0.432,
+   "violation_kwh_per_day": 0.839
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "method": "Calibrated to 65%",
+   "cost_saving_%": 12.306,
+   "peak_reduction_%": 55.173,
+   "days_with_violation_%": 9.474,
+   "violation_hours_per_day": 0.274,
+   "violation_kwh_per_day": 0.526
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "method": "Calibrated to 80%",
+   "cost_saving_%": 12.657,
+   "peak_reduction_%": 54.121,
+   "days_with_violation_%": 6.316,
+   "violation_hours_per_day": 0.137,
+   "violation_kwh_per_day": 0.207
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "method": "Calibrated to 90%",
+   "cost_saving_%": 12.915,
+   "peak_reduction_%": 52.026,
+   "days_with_violation_%": 2.105,
+   "violation_hours_per_day": 0.042,
+   "violation_kwh_per_day": 0.037
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "method": "Calibrated to 95%",
+   "cost_saving_%": 12.99,
+   "peak_reduction_%": 49.764,
+   "days_with_violation_%": 2.105,
+   "violation_hours_per_day": 0.032,
+   "violation_kwh_per_day": 0.014
+  }
+ ]
+}

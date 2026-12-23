@@ -201,3 +201,19 @@ def operate_day(pv: np.ndarray, demand: np.ndarray, x: np.ndarray, apps: list[di
             "pv_kwh": float(pv.sum()), "curtail_kwh": float(curt.sum()),
             "violation_hours": viol_h, "violation_kwh": viol_kwh,
             "discomfort": float(sum((x[a] * discomfort(app)).sum() for a, app in enumerate(apps)))}
+
+
+# ---------------------------------------------------------------- calibration
+def conformity_scores(y, q_lo, q_hi, norm=None) -> np.ndarray:
+    """Conformalised quantile regression scores: how far y falls outside [q_lo, q_hi]
+    (negative when inside), divided by norm (for example clear-sky sunlight) if given."""
+    e = np.maximum(np.asarray(q_lo) - y, np.asarray(y) - q_hi)
+    return e / norm if norm is not None else e
+
+
+def conformal_offset(scores: np.ndarray, level: float) -> float:
+    """Finite-sample conformal quantile: widening that makes the interval cover `level`."""
+    s = np.sort(np.asarray(scores, float))
+    n = len(s)
+    k = int(np.ceil((n + 1) * level)) - 1
+    return float(s[min(max(k, 0), n - 1)])

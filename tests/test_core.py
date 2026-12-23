@@ -142,3 +142,13 @@ def test_schedule_meets_windows_and_operation_balances():
     assert (r["grid"] >= -1e-9).all() and (r["curtail"] >= -1e-9).all()
     base = D.operate_day(pv, dem, D.no_dsm_schedule(apps), apps, bat, price, cost)
     assert r["cost"] <= base["cost"] + 1e-6
+
+
+def test_conformal_offset_reaches_target_coverage():
+    from src import dsm as D
+    rng = np.random.default_rng(0)
+    y = rng.normal(size=4000)
+    lo, hi = np.full_like(y, -0.5), np.full_like(y, 0.5)  # too narrow: covers about 38%
+    off = D.conformal_offset(D.conformity_scores(y[:2000], lo[:2000], hi[:2000]), 0.8)
+    covered = (y[2000:] >= lo[2000:] - off) & (y[2000:] <= hi[2000:] + off)
+    assert off > 0 and abs(covered.mean() - 0.8) < 0.03
