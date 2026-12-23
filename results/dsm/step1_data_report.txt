@@ -1,0 +1,59 @@
+Hourly steps; stamps are the hour's start, local time (IST). A day counts only if all 24 hours have both half-hours, a weather forecast and the previous day.
+
+=== Complete days by month and role (chronological split) ===
+role     test  train  validation
+ts                              
+2024-01     0     11           0
+2024-02     0     29           0
+2024-03     0     31           0
+2024-04     0     30           0
+2024-05     0     31           0
+2024-06     0     17          13
+2024-07     0      0          18
+2024-09     0      0           7
+2024-10    29      0           0
+2024-11    15      0           0
+2024-12     4      0           0
+2025-01    31      0           0
+2025-02    16      0           0
+
+=== Split ===
+train         149 days, 21 Jan 2024 to 17 Jun 2024
+validation     38 days, 18 Jun 2024 to 30 Sep 2024
+test           95 days, 01 Oct 2024 to 16 Feb 2025
+
+=== ASSUMED demand (lab daily shape scaled to the plan's 5-20 kW, plus cooling) ===
+base_min_kw: 5.0
+base_max_kw: 15.0
+weekend_factor: 0.5
+cooling_kw_per_c: 0.7
+cooling_from_c: 26.0
+max_kw: 20.0
+
+=== Demand, kW ===
+count    6768.00
+mean        8.18
+std         3.98
+min         5.00
+25%         5.00
+50%         5.00
+75%        10.66
+max        20.00
+
+=== Day-ahead weather forecast against the station (all hours) ===
+temperature bias, deg C                 -0.557
+temperature MAE, deg C                   1.438
+corr(forecast sunlight, panel energy)    0.956
+
+=== System (plan section 4) ===
+PV 20.0 kW, battery 30.0 kWh / 10.0 kW
+tariff (ASSUMED) rupees/kWh: {'night': 6.0, 'day': 8.0, 'evening_peak': 10.0}
+cost weights (ASSUMED): {'lambda_peak': 12.0, 'mu_curtail': 1.0, 'rho_discomfort': 1.0, 'soc_value_per_kwh': 6.0}
+EV charging: 7.0 kW for 3 h, window 8-18 h, usual start 9 h (ASSUMED)
+Water pumping: 3.0 kW for 2 h, window 6-18 h, usual start 7 h (ASSUMED)
+Lab oven: 5.0 kW for 2 h, window 9-17 h, usual start 10 h (ASSUMED)
+Washing: 2.0 kW for 1 h, window 7-22 h, usual start 19 h (ASSUMED)
+Batch computing: 3.0 kW for 4 h, window 0-24 h, usual start 18 h (ASSUMED)
+Chiller pre-cooling: 4.0 kW for 2 h, window 10-17 h, usual start 14 h (ASSUMED)
+
+Weather forecasts: Open-Meteo previous-runs API, *_previous_day1 (the forecast issued a day earlier), so no future observed weather is used. Saved as data/raw/openmeteo_dayahead.json.

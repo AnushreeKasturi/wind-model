@@ -11,6 +11,7 @@ Wind, solar and combined energy model for a student project. It turns weather-st
 - **Most of the wind energy comes from the west.** West gives about 70% of the turbine energy (likely range 57–78%), mainly in May–September. The wind blows most often from the south-east, but those winds carry little energy.
 - **The station's wind vane is mounted backwards.** Two public weather datasets match the logged directions only after a 180° turn, which is applied everywhere. See [Wind vane](#wind-vane-corrected).
 - **Forecasting the next half-hour of wind.** MLP and random forest are too close to separate (R² 0.82 and 0.80 on 10 held-out weeks). Their RMSE is 42–44% lower than the Weibull baseline's, but only 7–11% lower than simply repeating the last half-hour.
+- **Demand-side management (S6 plan).** Day-ahead 10/50/90% forecasts and flexible-load scheduling cut the assumed daily cost by about 11% and the peak by 35–40%. Planning for forecast uncertainty almost removes the hours above the planned peak (from 41–44% of days to 14% when the weather turns out worse than forecast). See [Demand-side management](#demand-side-management-s6-plan).
 - **Main caveats.** One station, about 15 months with gaps, and an assumed sensor height, turbine, panel and prices. See [Limits](#limits).
 
 ![Measured wind rose: how often the wind blows from each direction, and each direction's share of wind energy](results/figures/step2_wind_rose_measured.png)
@@ -24,7 +25,7 @@ pip install -r requirements.txt
 # put the source files in data/raw/ (see Data), then:
 python run_all.py                  # every step in the right order, about an hour
 python run_all.py run_wind.py 7    # resume from a given step
-python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7)
+python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7, run_dsm 1-3)
 python -m pytest                   # quick checks of the formulas, no data needed
 python make_graphs.py              # summary graphs from saved results, in results/summary_figures/
 ```
@@ -414,8 +415,96 @@ The MLPs were added after the test weeks had already been used for the other mod
 
 Mostly solar: panels facing south at 10-15° tilt. Wind is optional and useful mainly in the monsoon: about 10% of the energy if there is a half-day battery. If a turbine is built, put the panels about 10 m south of it and keep its west side open first, then its east side. All of this rests on one station, a short record and assumed equipment, and it cannot say which location is best.
 
+## Demand-side management (S6 plan)
+
+`run_dsm.py` adds the part of the S6 execution plan ("Forecast-uncertainty-aware demand-side management") that the wind and solar models did not cover: day-ahead forecasts with 10th, 50th and 90th percentiles, and a flexible-load scheduler that compares a deterministic plan with an uncertainty-aware one.
+
+**What is assumed.** The demand, tariff and appliances are placeholders until real values are given:
+- *Demand.* The lab demand file's dates are corrupted, so only its daily shape is used, scaled to the plan's 5–20 kW. At weekends the part above 5 kW is halved, and occupied hours add 0.7 kW for each °C above 26 °C (cooling). So demand changes only with the hour, the weekday and the measured temperature.
+- *Tariff.* ₹6/kWh at night (22–06 h), ₹8 by day (06–18 h), ₹10 in the evening peak (18–22 h), plus a demand charge of ₹12 per kW of each day's peak.
+- *Flexible loads (6).* EV charging (7 kW, 3 h, 8–18 h), water pumping (3 kW, 2 h, 6–18 h), lab oven (5 kW, 2 h, 9–17 h), washing (2 kW, 1 h, 7–22 h), batch computing (3 kW, 4 h, any time) and chiller pre-cooling (4 kW, 2 h, 10–17 h), each with a usual start time.
+- *System (plan section 4).* 20 kW of panels (the reference panel scaled up), a 30 kWh battery (10 kW, 95% efficiency each way) and no export, so unused solar is wasted.
+
+**Step 1, data.** Hourly steps. The weather forecasts are Open-Meteo's archived forecasts issued the day before (`*_previous_day1`), so no future observed weather is used, as the plan asks. Chronological split: train on 149 days (21 Jan – 17 Jun 2024), validate on 38 (18 Jun – 30 Sep 2024), test on 95 (1 Oct 2024 – 16 Feb 2025).
+
+**Step 2, day-ahead forecasts.** Issued at midnight for the next 24 hours. The models are persistence, XGBoost, GRU and LSTM, each predicting the 10th, 50th and 90th percentiles with the quantile (pinball) loss. The model for scheduling is chosen on the validation days.
+
+| Test days | MAE | RMSE | 10–90% coverage (aim 80%) | Interval width |
+|---|---|---|---|---|
+| Solar, XGBoost (chosen) | 1.31 kW | 1.93 kW | 62% | 2.9 kW |
+| Solar, GRU | 1.51 | 2.13 | 62% | 3.0 |
+| Solar, LSTM | 1.79 | 2.40 | 62% | 3.4 |
+| Solar, persistence | 1.70 | 2.80 | 74% | 4.0 |
+| Demand, XGBoost (chosen) | 0.22 kW | 0.50 kW | 88% | 0.7 kW |
+| Demand, LSTM | 0.53 | 0.77 | 64% | 0.9 |
+| Demand, GRU | 1.98 | 2.68 | 65% | 3.2 |
+| Demand, persistence | 0.29 | 0.69 | 96% | 1.5 |
+
+*Solar: 20 kW array, daylight hours only.*
+
+- XGBoost has the lowest error for both solar and demand.
+- **The solar intervals are too narrow.** They cover only 62% of actual values instead of 80%, because the models were trained on January–September and tested on October–February. Calibrating them on recent days is the obvious next step.
+- Demand is easy to forecast here because the assumed demand depends only on the calendar and temperature.
+
+![Day-ahead solar and demand forecasts with 10-90% bands for one test week](results/dsm/figures/step2_forecast_bands.png)
+
+**Step 3, scheduling.** For each test day, a plan is made the day before (MILP, 1-hour steps, 24-hour horizon). The plan chooses when each flexible load runs, within its window and for its required hours, and a grid peak limit. It minimises tariff cost + λ·peak + μ·wasted solar + ρ·discomfort, with battery state of charge and power balance as constraints. The day is then run hour by hour with the actual solar and demand. The battery follows the planned state of charge and discharges more if the grid would go above the planned peak.
+- *No DSM:* every load at its usual time, with the battery only storing surplus solar.
+- *Deterministic:* plans with the median forecast.
+- *Uncertainty-aware:* plans over three scenarios (low solar + high demand, median, high solar + low demand) weighted 0.3/0.4/0.3, sharing one load schedule and peak limit.
+- *Perfect forecast:* plans with the actual values, as a best case.
+
+| Test case | Method | Cost saving vs no DSM | Peak reduction | Hours above planned peak, per day | Days with a violation |
+|---|---|---|---|---|---|
+| Normal (95 days) | Deterministic | 10.6% | 40% | 0.16 | 4% |
+| | Uncertainty-aware | 10.7% | 35% | 0 | 0% |
+| | Perfect forecast | 11.2% | 40% | 0 | 0% |
+| Cloudy days (32) | Deterministic | 10.3% | 45% | 0.47 | 12.5% |
+| | Uncertainty-aware | 10.8% | 40% | 0 | 0% |
+| Sunny days (32) | Deterministic | 11.2% | 38% | 0 | 0% |
+| | Uncertainty-aware | 11.0% | 34% | 0 | 0% |
+| Heat event (+5 °C, not forecast) | Deterministic | 8.1% | 41% | 1.28 | 44% |
+| | Uncertainty-aware | 9.1% | 43% | 0.25 | 14% |
+| Sudden PV drop (70% for 11–14 h) | Deterministic | 11.6% | 56% | 1.29 | 41% |
+| | Uncertainty-aware | 12.4% | 55% | 0.32 | 14% |
+| High tariff (prices ×2) | Deterministic | 8.4% | 28% | 0 | 0% |
+| | Uncertainty-aware | 8.8% | 24% | 0 | 0% |
+
+- **Main result.** Planning for uncertainty leaves a little more grid headroom (average daily peak 9.9 kW against 9.15 kW) but almost removes the hours when the planned peak is broken: from 4% of days to none in normal weather, and from 41–44% of days to 14% when the weather turns out worse than forecast. The cost is the same or slightly lower.
+- **Sunny days.** The median forecast is enough, and the deterministic plan does as well.
+- **Both plans cut cost by about 11% and the daily peak by 35–40%** against running every load at its usual time, close to the best case (11.2%).
+- **Solar use** is 99.8–100% for every method, because demand never drops below 5 kW and the battery takes most surplus. It is reported but does not separate the methods here.
+- Full table: `results/dsm/step3_scheduling_report.txt` and `results/dsm/dsm_results.json`.
+
+![Cost saving, peak reduction, violations and solar use for each test case and method](results/dsm/figures/step3_scheduling.png)
+
+**How the S6 plan maps to the project**
+
+| Plan item | Where |
+|---|---|
+| PV model with temperature coefficient | `src/solar.py` `panel_energy` (with Faiman cell temperature) |
+| Weather, PV and demand data, preprocessing and time alignment | `run_solar.py` steps 1–2 (clock and shadow fixes), `run_dsm.py` step 1 |
+| Demand forecasting with an LSTM or GRU | `run_dsm.py` step 2 (GRU, LSTM, XGBoost, persistence) |
+| 10th, 50th and 90th percentiles with quantile loss | `run_dsm.py` step 2 |
+| Prediction intervals and scenarios | step 2 (coverage, width), step 3 (three weighted scenarios) |
+| Flexible-load scheduling (on/off, windows, run hours) and the cost objective | `src/dsm.py` `plan_day` |
+| Battery state of charge and power balance | `src/dsm.py` `plan_day` and `operate_day` |
+| Deterministic, then uncertainty-aware scheduling | `run_dsm.py` step 3 |
+| Sunny, cloudy, heat, sudden PV drop, high tariff | `run_dsm.py` step 3 |
+| MAE, RMSE, interval coverage and width, peak reduction, cost saving, solar use, violations | steps 2–3 reports |
+| Archived forecasts at the real lead time (Open-Meteo) | `data/raw/openmeteo_dayahead.json` (git-ignored) |
+| Chronological test split | `run_dsm.py` step 1 |
+
+**Different from the plan**
+- SciPy's MILP solver (HiGHS) is used instead of Pyomo, and matplotlib instead of Plotly.
+- The demand is built from the lab's daily shape, not measured, because no campus demand data or SMART-DS feeder was available.
+- The data covers about 13 months of complete days (January 2024 – February 2025), not several years.
+- Hourly steps, not 15 minutes.
+- To keep the plan fast, it does not rule out charging and discharging the battery in the same hour. The hour-by-hour run never does both.
+
 ## Next steps
 
 1. Replace the assumed layout sizes with a real site plan (buildings, trees, available ground).
 2. Look at the wind vane on site to confirm it is mounted backwards, and replace the assumed sensor height and turbine if real values become available.
 3. Replace the assumed prices with real quotes.
+4. Replace the assumed demand, tariff and flexible loads with real campus values, and calibrate the solar forecast intervals (they cover 62%, not 80%).
