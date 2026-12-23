@@ -1,0 +1,43 @@
+95 test days. XGBoost trained on the training days only ({'pv': {'max_depth': 3, 'n_estimators': 500}, 'demand': {'max_depth': 3, 'n_estimators': 500}}); the validation days and earlier test days calibrate each test day's interval (rolling 30-day conformalised quantile regression; solar errors are divided by clear-sky sunlight). The median forecast is not changed, so the deterministic plan is the same for every variant. The uncertainty-aware plan uses the interval ends as its low and high scenarios (weights 0.3/0.4/0.3).
+
+=== Interval coverage on the test days (solar: daylight hours) ===
+                     pv_coverage_%  pv_width_kw  demand_coverage_%  demand_width_kw
+variant                                                                            
+Uncalibrated 10-90%           62.1          3.1               85.7              0.9
+Calibrated to 50%             49.5          2.4               73.9              0.8
+Calibrated to 65%             64.7          3.2               77.8              0.8
+Calibrated to 80%             80.5          4.4               81.4              0.9
+Calibrated to 90%             89.7          5.9               90.0              1.0
+Calibrated to 95%             94.1          7.0               94.0              1.3
+
+=== Scheduling for each interval ===
+                                                         cost_saving_%  peak_reduction_%  days_with_violation_%  violation_hours_per_day  violation_kwh_per_day
+case                                method                                                                                                                     
+Normal                              Deterministic                10.48             42.11                   6.32                     0.19                   0.30
+                                    Uncalibrated 10-90%          10.67             36.47                   0.00                     0.00                   0.00
+                                    Calibrated to 50%            10.65             37.64                   1.05                     0.02                   0.03
+                                    Calibrated to 65%            10.63             35.97                   0.00                     0.00                   0.00
+                                    Calibrated to 80%            10.64             33.27                   0.00                     0.00                   0.00
+                                    Calibrated to 90%            10.53             29.48                   0.00                     0.00                   0.00
+                                    Calibrated to 95%            10.42             26.05                   0.00                     0.00                   0.00
+Cloudy days (bottom third)          Deterministic                 9.98             47.79                  18.75                     0.56                   0.90
+                                    Uncalibrated 10-90%          10.74             40.98                   0.00                     0.00                   0.00
+                                    Calibrated to 50%            10.62             42.44                   3.12                     0.06                   0.08
+                                    Calibrated to 65%            10.75             40.94                   0.00                     0.00                   0.00
+                                    Calibrated to 80%            10.90             38.64                   0.00                     0.00                   0.00
+                                    Calibrated to 90%            10.91             36.48                   0.00                     0.00                   0.00
+                                    Calibrated to 95%            10.81             33.59                   0.00                     0.00                   0.00
+Heat event (+5 deg C, not forecast) Deterministic                 7.55             38.26                  55.79                     1.87                   5.82
+                                    Uncalibrated 10-90%           9.00             42.87                  18.95                     0.39                   1.00
+                                    Calibrated to 50%             8.77             42.52                  26.32                     0.58                   1.74
+                                    Calibrated to 65%             9.03             42.72                  15.79                     0.33                   0.90
+                                    Calibrated to 80%             9.32             41.81                   6.32                     0.17                   0.47
+                                    Calibrated to 90%             9.51             39.21                   5.26                     0.11                   0.25
+                                    Calibrated to 95%             9.63             36.77                   3.16                     0.05                   0.09
+Sudden PV drop (70% for 11-14 h)    Deterministic                11.22             55.37                  49.47                     1.73                   3.21
+                                    Uncalibrated 10-90%          12.34             55.59                  10.53                     0.27                   0.53
+                                    Calibrated to 50%            12.14             55.93                  17.89                     0.43                   0.84
+                                    Calibrated to 65%            12.31             55.17                   9.47                     0.27                   0.53
+                                    Calibrated to 80%            12.66             54.12                   6.32                     0.14                   0.21
+                                    Calibrated to 90%            12.91             52.03                   2.11                     0.04                   0.04
+                                    Calibrated to 95%            12.99             49.76                   2.11                     0.03                   0.01
