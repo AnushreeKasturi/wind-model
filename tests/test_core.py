@@ -109,3 +109,36 @@ def test_planner_matches_trying_everything():
 
 def test_confusion_counts():
     assert E.confusion([0, 5, 9, 1], [0, 4, 9, 6], [5]).tolist() == [[1, 1], [1, 1]]
+
+
+def test_pinball_and_interval_scores():
+    from src import dsm as D
+    y = np.array([1.0, 2.0, 3.0])
+    q = np.array([[0.5, 1.0, 1.5], [1.0, 2.0, 3.0], [3.5, 4.0, 4.5]])
+    s = D.interval_scores(y, q)
+    assert s["MAE"] == pytest.approx(1 / 3)
+    assert s["coverage_10_90_%"] == pytest.approx(200 / 3)
+    assert D.pinball(y, np.repeat(y[:, None], 3, axis=1)) == 0.0
+    assert D.pinball(np.array([1.0]), np.array([[0.0, 0.0, 0.0]])) == pytest.approx((0.1 + 0.5 + 0.9) / 3)
+
+
+def test_schedule_meets_windows_and_operation_balances():
+    from src import dsm as D
+    apps = [{"name": "a", "kw": 3.0, "hours": 2, "window": (9, 15), "preferred_start": 9},
+            {"name": "b", "kw": 2.0, "hours": 3, "window": (0, 24), "preferred_start": 18}]
+    bat = {"capacity_kwh": 10.0, "power_kw": 4.0, "efficiency": 0.95, "soc_min_kwh": 1.0, "soc_start_kwh": 5.0}
+    cost = {"lambda_peak": 10.0, "mu_curtail": 1.0, "rho_discomfort": 0.1, "soc_value_per_kwh": 6.0}
+    h = np.arange(24)
+    pv = np.clip(8 * np.sin(np.pi * (h - 6) / 12), 0, None)
+    dem = np.full(24, 2.0)
+    price = np.where((h >= 18) & (h < 22), 10.0, 6.0)
+    p = D.plan_day(pv, dem, [1.0], price, apps, bat, cost)
+    for a, app in enumerate(apps):
+        assert p["x"][a].sum() == app["hours"]
+        assert p["x"][a][~D.allowed(app)].sum() == 0
+    assert p["x"][0][9:15].sum() == 2 and p["x"][0][(h >= 9) & (h < 15) & (pv > 0)].sum() == 2
+    r = D.operate_day(pv, dem, p["x"], apps, bat, price, cost, p["soc"][0], p["peak_limit"])
+    assert r["violation_hours"] == 0
+    assert (r["grid"] >= -1e-9).all() and (r["curtail"] >= -1e-9).all()
+    base = D.operate_day(pv, dem, D.no_dsm_schedule(apps), apps, bat, price, cost)
+    assert r["cost"] <= base["cost"] + 1e-6

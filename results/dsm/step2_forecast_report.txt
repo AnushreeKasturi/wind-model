@@ -1,0 +1,23 @@
+Day-ahead: issued at midnight for the next 24 hours, using the archived weather forecast and the previous day's values. Models are chosen on the validation days (the last 20% of training days, chronologically); the test days come after all of them.
+
+=== pv: XGBoost settings chosen on validation ===
+{'max_depth': 3, 'n_estimators': 500}
+
+=== demand: XGBoost settings chosen on validation ===
+{'max_depth': 3, 'n_estimators': 500}
+
+=== Test days (PV in kW for the 20 kW array, daylight hours only; demand in kW, all hours). Coverage should be near 80% for a 10-90% interval ===
+                      MAE   RMSE  coverage_10_90_%  width_10_90  pinball  validation_pinball
+target model                                                                                
+pv     Persistence  1.702  2.802            74.305        3.972    0.617               0.540
+       XGBoost      1.313  1.929            62.174        2.939    0.426               0.427
+       GRU          1.505  2.126            61.837        3.042    0.503               0.461
+       LSTM         1.791  2.395            62.005        3.424    0.562               0.464
+demand Persistence  0.288  0.685            95.965        1.462    0.105               0.091
+       XGBoost      0.217  0.502            88.421        0.734    0.072               0.070
+       GRU          1.983  2.680            65.219        3.190    0.719               0.395
+       LSTM         0.530  0.766            63.684        0.885    0.179               0.148
+
+=== Chosen for scheduling (lowest validation pinball loss) ===
+pv        XGBoost
+demand    XGBoost

@@ -1,0 +1,430 @@
+{
+ "assumed": {
+  "tariff": {
+   "night": 6.0,
+   "day": 8.0,
+   "evening_peak": 10.0
+  },
+  "cost": {
+   "lambda_peak": 12.0,
+   "mu_curtail": 1.0,
+   "rho_discomfort": 1.0,
+   "soc_value_per_kwh": 6.0
+  },
+  "battery": {
+   "capacity_kwh": 30.0,
+   "power_kw": 10.0,
+   "efficiency": 0.95,
+   "soc_min_kwh": 3.0,
+   "soc_start_kwh": 15.0
+  },
+  "demand": {
+   "base_min_kw": 5.0,
+   "base_max_kw": 15.0,
+   "weekend_factor": 0.5,
+   "cooling_kw_per_c": 0.7,
+   "cooling_from_c": 26.0,
+   "max_kw": 20.0
+  },
+  "appliances": [
+   {
+    "name": "EV charging",
+    "kw": 7.0,
+    "hours": 3,
+    "window": [
+     8,
+     18
+    ],
+    "preferred_start": 9
+   },
+   {
+    "name": "Water pumping",
+    "kw": 3.0,
+    "hours": 2,
+    "window": [
+     6,
+     18
+    ],
+    "preferred_start": 7
+   },
+   {
+    "name": "Lab oven",
+    "kw": 5.0,
+    "hours": 2,
+    "window": [
+     9,
+     17
+    ],
+    "preferred_start": 10
+   },
+   {
+    "name": "Washing",
+    "kw": 2.0,
+    "hours": 1,
+    "window": [
+     7,
+     22
+    ],
+    "preferred_start": 19
+   },
+   {
+    "name": "Batch computing",
+    "kw": 3.0,
+    "hours": 4,
+    "window": [
+     0,
+     24
+    ],
+    "preferred_start": 18
+   },
+   {
+    "name": "Chiller pre-cooling",
+    "kw": 4.0,
+    "hours": 2,
+    "window": [
+     10,
+     17
+    ],
+    "preferred_start": 14
+   }
+  ]
+ },
+ "results": [
+  {
+   "case": "Normal",
+   "method": "No DSM",
+   "days": 95,
+   "cost_rupees_per_day": 1501.331,
+   "cost_saving_%": 0.0,
+   "peak_kw": 15.331,
+   "peak_reduction_%": 0.0,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 0.0
+  },
+  {
+   "case": "Normal",
+   "method": "Deterministic",
+   "days": 95,
+   "cost_rupees_per_day": 1342.459,
+   "cost_saving_%": 10.582,
+   "peak_kw": 9.145,
+   "peak_reduction_%": 40.35,
+   "solar_used_%": 99.95,
+   "violation_hours_per_day": 0.158,
+   "days_with_violation_%": 4.211,
+   "violation_kwh_per_day": 0.219,
+   "discomfort_hours_per_day": 13.305
+  },
+  {
+   "case": "Normal",
+   "method": "Uncertainty-aware",
+   "days": 95,
+   "cost_rupees_per_day": 1341.256,
+   "cost_saving_%": 10.662,
+   "peak_kw": 9.93,
+   "peak_reduction_%": 35.229,
+   "solar_used_%": 99.958,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 11.2
+  },
+  {
+   "case": "Normal",
+   "method": "Perfect forecast",
+   "days": 95,
+   "cost_rupees_per_day": 1332.589,
+   "cost_saving_%": 11.24,
+   "peak_kw": 9.235,
+   "peak_reduction_%": 39.764,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 13.4
+  },
+  {
+   "case": "Sunny days (top third)",
+   "method": "No DSM",
+   "days": 32,
+   "cost_rupees_per_day": 1318.097,
+   "cost_saving_%": 0.0,
+   "peak_kw": 12.934,
+   "peak_reduction_%": 0.0,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 0.0
+  },
+  {
+   "case": "Sunny days (top third)",
+   "method": "Deterministic",
+   "days": 32,
+   "cost_rupees_per_day": 1170.762,
+   "cost_saving_%": 11.178,
+   "peak_kw": 8.017,
+   "peak_reduction_%": 38.02,
+   "solar_used_%": 99.892,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 14.812
+  },
+  {
+   "case": "Sunny days (top third)",
+   "method": "Uncertainty-aware",
+   "days": 32,
+   "cost_rupees_per_day": 1173.599,
+   "cost_saving_%": 10.963,
+   "peak_kw": 8.592,
+   "peak_reduction_%": 33.568,
+   "solar_used_%": 99.94,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 12.5
+  },
+  {
+   "case": "Sunny days (top third)",
+   "method": "Perfect forecast",
+   "days": 32,
+   "cost_rupees_per_day": 1166.96,
+   "cost_saving_%": 11.466,
+   "peak_kw": 7.767,
+   "peak_reduction_%": 39.948,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 14.281
+  },
+  {
+   "case": "Cloudy days (bottom third)",
+   "method": "No DSM",
+   "days": 32,
+   "cost_rupees_per_day": 1748.71,
+   "cost_saving_%": 0.0,
+   "peak_kw": 18.98,
+   "peak_reduction_%": 0.0,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 0.0
+  },
+  {
+   "case": "Cloudy days (bottom third)",
+   "method": "Deterministic",
+   "days": 32,
+   "cost_rupees_per_day": 1569.253,
+   "cost_saving_%": 10.262,
+   "peak_kw": 10.428,
+   "peak_reduction_%": 45.059,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.469,
+   "days_with_violation_%": 12.5,
+   "violation_kwh_per_day": 0.65,
+   "discomfort_hours_per_day": 12.125
+  },
+  {
+   "case": "Cloudy days (bottom third)",
+   "method": "Uncertainty-aware",
+   "days": 32,
+   "cost_rupees_per_day": 1559.825,
+   "cost_saving_%": 10.801,
+   "peak_kw": 11.428,
+   "peak_reduction_%": 39.79,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 10.344
+  },
+  {
+   "case": "Cloudy days (bottom third)",
+   "method": "Perfect forecast",
+   "days": 32,
+   "cost_rupees_per_day": 1549.575,
+   "cost_saving_%": 11.388,
+   "peak_kw": 11.139,
+   "peak_reduction_%": 41.313,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 12.281
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "method": "No DSM",
+   "days": 95,
+   "cost_rupees_per_day": 1766.004,
+   "cost_saving_%": 0.0,
+   "peak_kw": 18.051,
+   "peak_reduction_%": 0.0,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 0.0
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "method": "Deterministic",
+   "days": 95,
+   "cost_rupees_per_day": 1622.484,
+   "cost_saving_%": 8.127,
+   "peak_kw": 10.633,
+   "peak_reduction_%": 41.096,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 1.284,
+   "days_with_violation_%": 44.211,
+   "violation_kwh_per_day": 3.578,
+   "discomfort_hours_per_day": 13.305
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "method": "Uncertainty-aware",
+   "days": 95,
+   "cost_rupees_per_day": 1604.516,
+   "cost_saving_%": 9.144,
+   "peak_kw": 10.368,
+   "peak_reduction_%": 42.566,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.253,
+   "days_with_violation_%": 13.684,
+   "violation_kwh_per_day": 0.632,
+   "discomfort_hours_per_day": 11.2
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "method": "Perfect forecast",
+   "days": 95,
+   "cost_rupees_per_day": 1583.166,
+   "cost_saving_%": 10.353,
+   "peak_kw": 11.245,
+   "peak_reduction_%": 37.707,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 12.526
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "method": "No DSM",
+   "days": 95,
+   "cost_rupees_per_day": 1774.613,
+   "cost_saving_%": 0.0,
+   "peak_kw": 22.59,
+   "peak_reduction_%": 0.0,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 0.0
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "method": "Deterministic",
+   "days": 95,
+   "cost_rupees_per_day": 1569.437,
+   "cost_saving_%": 11.562,
+   "peak_kw": 9.993,
+   "peak_reduction_%": 55.765,
+   "solar_used_%": 99.978,
+   "violation_hours_per_day": 1.295,
+   "days_with_violation_%": 41.053,
+   "violation_kwh_per_day": 2.317,
+   "discomfort_hours_per_day": 13.305
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "method": "Uncertainty-aware",
+   "days": 95,
+   "cost_rupees_per_day": 1555.138,
+   "cost_saving_%": 12.367,
+   "peak_kw": 10.234,
+   "peak_reduction_%": 54.698,
+   "solar_used_%": 99.986,
+   "violation_hours_per_day": 0.316,
+   "days_with_violation_%": 13.684,
+   "violation_kwh_per_day": 0.465,
+   "discomfort_hours_per_day": 11.2
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "method": "Perfect forecast",
+   "days": 95,
+   "cost_rupees_per_day": 1529.279,
+   "cost_saving_%": 13.825,
+   "peak_kw": 10.747,
+   "peak_reduction_%": 52.428,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 13.316
+  },
+  {
+   "case": "High tariff (all prices x2)",
+   "method": "No DSM",
+   "days": 95,
+   "cost_rupees_per_day": 2746.688,
+   "cost_saving_%": 0.0,
+   "peak_kw": 15.331,
+   "peak_reduction_%": 0.0,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 0.0
+  },
+  {
+   "case": "High tariff (all prices x2)",
+   "method": "Deterministic",
+   "days": 95,
+   "cost_rupees_per_day": 2514.977,
+   "cost_saving_%": 8.436,
+   "peak_kw": 10.975,
+   "peak_reduction_%": 28.416,
+   "solar_used_%": 99.765,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 41.705
+  },
+  {
+   "case": "High tariff (all prices x2)",
+   "method": "Uncertainty-aware",
+   "days": 95,
+   "cost_rupees_per_day": 2505.525,
+   "cost_saving_%": 8.78,
+   "peak_kw": 11.643,
+   "peak_reduction_%": 24.058,
+   "solar_used_%": 99.922,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 45.484
+  },
+  {
+   "case": "High tariff (all prices x2)",
+   "method": "Perfect forecast",
+   "days": 95,
+   "cost_rupees_per_day": 2504.724,
+   "cost_saving_%": 8.809,
+   "peak_kw": 11.255,
+   "peak_reduction_%": 26.587,
+   "solar_used_%": 100.0,
+   "violation_hours_per_day": 0.0,
+   "days_with_violation_%": 0.0,
+   "violation_kwh_per_day": 0.0,
+   "discomfort_hours_per_day": 40.947
+  }
+ ]
+}
