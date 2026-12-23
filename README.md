@@ -249,6 +249,55 @@ Made by `python make_graphs.py` from the saved results (run after `run_all.py`).
 
 - The wind RMSE is for a turbine of about 1,500 kW and the solar RMSE is per 1 kW of panels, so compare them only within each panel.
 
+## All other graphs
+
+Made by the run steps (`run_all.py`).
+
+**Wind**
+
+![Power curve of the placeholder 1.5 MW turbine over the site's speeds, and energy per direction, measured and Weibull](results/figures/step3_power_curve_and_sector_energy.png)
+*Step 3. Most hub speeds sit below the turbine's cut-in speed, and the 270° (west) sector gives most of the energy. The Weibull estimate matches the measured energy per sector.*
+
+![Capacity factor for each sensor height and shear assumption, large and small turbine](results/figures/step7_sensitivity_capacity_factor.png)
+*Step 7. The unknown sensor height and shear change the capacity factor from 2.2% to 14.1% (1.5 MW turbine) and 1.8% to 6.9% (10 kW turbine).*
+
+![Measured test-week energy per direction against each model's prediction, polar and log scale](results/figures/wind_rose_test_pred_vs_measured.png)
+*Step 6. On the test weeks every model finds west as the main energy direction. The log scale shows the small sectors, where the models differ most.*
+
+![von Mises fit of wind direction against the measured time and energy shares](results/figures/step12_von_mises.png)
+*Step 12. A von Mises curve fitted to the directions follows the SE, E and W peaks of time and the W peak of energy.*
+
+![Turn needed to match ERA5, and monthly mean direction as logged, turned 180 degrees, and from ERA5](results/figures/step13_vane_check.png)
+*Step 13. The logged directions need a turn of about 180° to match ERA5. After the turn, the monthly mean directions line up with ERA5.*
+
+**Solar**
+
+![Average day of measured and clear-sky sunlight, and sunlight per day by month](results/solar/figures/step1_sunlight.png)
+*Step 1. Measured sunlight against the calculated clear sky. The dip after midday in the average day is the shadow on the sensor.*
+
+![Shadow correction on an average winter day, and panel energy per day by month before and after the correction](results/solar/figures/step2_energy.png)
+*Step 2. The shadow is filled in from clear-sky values, which raises panel energy most in the winter months.*
+
+![Panel energy by direction and tilt, and where direct sunlight comes from](results/solar/figures/step3_sun_rose.png)
+*Step 3. The sun rose: panels facing south at a low tilt get the most energy (darkest red), and a vertical wall gets about half.*
+
+![Random forest solar forecast against energy from measured sunlight, and one test week](results/solar/figures/step4_forecast.png)
+*Step 4. The random forest's solar forecasts sit close to the 1:1 line and follow the daily curve in a test week.*
+
+**Wind + solar**
+
+![Wind and solar energy by month and by hour of day](results/combined/figures/step1_timing.png)
+*Step 1. Wind peaks in June and July, when solar is lower, and blows through the night, while solar only covers the day.*
+
+![Share of lab demand covered for each wind share, with different battery sizes](results/combined/figures/step2_mix.png)
+*Step 2. For the same yearly energy a little wind helps (best at 10–30%). For the same installed kW, all solar is best.*
+
+![Turbine shadow on the ground over a year, and panel energy lost for each side and gap](results/combined/figures/step3_layout.png)
+*Step 3. Panels 10 m south of the turbine lose almost nothing to its shadow. Panels to the north lose the most when close.*
+
+![Combined sun and wind rose, and share of lab demand covered for each budget](results/combined/figures/step5_combine.png)
+*Step 5. Wind energy comes mainly from the west, while sunlight arrives from the east, south and west. The second panel shows the lab demand covered by the best system for each budget, under three price sets.*
+
 ## Limits
 
 - **One site, one sensor, short record.** 5 blocks from Nov 2023 to Feb 2025, 74.8% of slots, one partial monsoon. The 10 test weeks get most of their energy from 2 monsoon weeks.
