@@ -221,7 +221,12 @@ def step2() -> None:
     for ax, col, title in [(axes[0], "frequency_%", "Frequency of occurrence (%)"),
                            (axes[1], "energy_share_%", "Share of total wind energy (%)")]:
         ax.set_theta_zero_location("N"); ax.set_theta_direction(-1)
-        ax.bar(theta, tab[col].to_numpy(), width=width, color="#4C78A8", edgecolor="white")
+        vals = tab[col].to_numpy()
+        # Greens: light for small values, dark for large ones (start at 0.25 so the smallest bars stay visible).
+        norm = plt.Normalize(0, vals.max())
+        cmap = plt.cm.colors.LinearSegmentedColormap.from_list("greens", plt.cm.Greens(np.linspace(0.25, 1, 256)))
+        ax.bar(theta, vals, width=width, color=cmap(norm(vals)), edgecolor="white")
+        fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), ax=ax, shrink=0.6, pad=0.1, label="%")
         ax.set_title(title, pad=18)
     fig.suptitle(f"Measured wind rose, all blocks, sensor height, {n} sectors", y=1.04)
     (RESULTS / "figures").mkdir(parents=True, exist_ok=True)
