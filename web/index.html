@@ -157,7 +157,7 @@ ul{margin:0;padding-left:20px;max-width:80ch}li{margin-bottom:6px}
 <div class="rosebox">
 <svg id="rose" role="img" aria-label="Energy wind rose by direction sector"></svg>
 <div class="legend">
-<p><span class="sw" style="background:var(--acc)"></span>Share of energy from each direction</p>
+<p><span class="sw" style="background:linear-gradient(90deg,#c7e9c0,#00441b)"></span>Share of energy from each direction (darker green = more energy)</p>
 <p><span class="sw" style="background:transparent;border:2px solid var(--mute)"></span>Share of time the wind blows from it</p>
 <p id="roseNote" class="hint"></p>
 </div>
@@ -528,6 +528,11 @@ const big = x => x >= 100 ? fmt(x, 0) : x >= 10 ? fmt(x, 1) : fmt(x, 2);
 
 function ink(el) { return getComputedStyle(el).color; }
 
+// Light green for small shares, dark green for large ones.
+function green(f) {
+  const a = [199, 233, 192], b = [0, 68, 27], t = Math.min(Math.max(f, 0), 1);
+  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',')})`;
+}
 function drawRose(R) {
   const svg = $('rose');
   const W = svg.clientWidth || 400, H = W, cx = W / 2, cy = H / 2, rad = W / 2 - 34;
@@ -549,7 +554,7 @@ function drawRose(R) {
     if (r <= 0) return;
     const a0 = i * 22.5 - 10, a1 = i * 22.5 + 10;
     const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r);
-    g += `<path d="M${cx},${cy}L${x0},${y0}A${r},${r} 0 0 1 ${x1},${y1}Z" fill="var(--acc)"/>`;
+    g += `<path d="M${cx},${cy}L${x0},${y0}A${r},${r} 0 0 1 ${x1},${y1}Z" fill="${green(Math.sqrt(eShare[i] / Math.max(...eShare)))}"/>`;
   });
   const ring = R.sec.map((s, i) => pt(i * 22.5, scale(tShare[i])).join(',')).join(' ');
   g += `<polygon points="${ring}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-linejoin="round"/>`;
@@ -560,7 +565,7 @@ function drawRose(R) {
   const top = eShare.indexOf(Math.max(...eShare));
   if (eShare[top] > 0) {
     const [x, y] = pt(top * 22.5, 0.8 * scale(eShare[top]));
-    g += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="14" font-weight="700" fill="#111">${fmt(100 * eShare[top], 0)}%</text>`;
+    g += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="14" font-weight="700" fill="#fff">${fmt(100 * eShare[top], 0)}%</text>`;
   }
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = g;
