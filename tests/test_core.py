@@ -173,3 +173,11 @@ def test_pinball_loss_keeps_one_value_per_hour_for_weights():
     loss = np.asarray(TX.pinball_loss(y, p))
     assert loss.shape == (2, 24)
     assert np.allclose(loss, np.mean([0.9, 0.5, 0.1]))               # over-forecast by 1: (1 - tau) each
+
+
+def test_web_clear_sky_is_zero_at_night_and_peaks_near_noon():
+    import run_novel as N
+    idx = pd.date_range("2024-03-20", periods=24, freq="h")
+    c = N.clear_sky_hourly(idx, 12.894, 77.6757, 5.5)
+    assert np.all(c[:5] == 0) and np.all(c[20:] == 0)
+    assert 11 <= int(np.argmax(c)) <= 12 and 900 < c.max() < 1100

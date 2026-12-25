@@ -26,7 +26,7 @@ pip install -r requirements.txt
 # put the source files in data/raw/ (see Data), then:
 python run_all.py                  # every step in the right order, about two hours
 python run_all.py run_wind.py 7    # resume from a given step
-python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7, run_dsm 1-4, run_novel 1-3)
+python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7, run_dsm 1-4, run_novel 1-4)
 python -m pytest                   # quick checks of the formulas, no data needed
 python make_graphs.py              # summary graphs from saved results, in results/summary_figures/
 ```
@@ -161,7 +161,7 @@ It also carries the site, the period, every assumption, column definitions and c
 
 ### Web calculator (`web/index.html`)
 
-Use the [live version](https://anushreekasturi.github.io/wind-model/web/), or open the file in a browser; it needs no server. It has three tabs: Wind, Solar, and Wind + solar. On the Wind tab, enter sensor height, site elevation, wind shear, a vane correction and a turbine (the generic 1.5 MW or 10 kW, or your own speed/power table) with its hub height. The page recomputes:
+Use the [live version](https://anushreekasturi.github.io/wind-model/web/), or open the file in a browser; it needs no server. It has four tabs: Wind, Solar, Wind + solar, and Predict (upload weather data, get hourly generation; see [Step 4](#step-4-predict-tab-on-the-web-page)). On the Wind tab, enter sensor height, site elevation, wind shear, a vane correction and a turbine (the generic 1.5 MW or 10 kW, or your own speed/power table) with its hub height. The page recomputes:
 - energy per year, capacity factor, mean hub speed and time above cut-in;
 - the energy wind rose against direction frequency;
 - the power curve over the site's hub-speed histogram;
@@ -571,6 +571,24 @@ On every training day and every daylight hour, the plan is made with solar 30% t
 - Report: `results/novel/step3_decision_quantile_report.txt`.
 
 ![Risk-aware percentile against the median and the calibrated 3-scenario plan](results/novel/figures/step3_risk_aware.png)
+
+### Step 4: Predict tab on the web page
+
+The [live page](https://anushreekasturi.github.io/wind-model/web/#predict) has a **Predict** tab. You upload or paste a weather CSV for any period and get the hourly solar generation: the median, a calibrated 10–90% range, and the risk-aware value from step 3 (plan flexible loads on this one). It also gives the wind generation if the file has wind speed, using the turbine set on the Wind tab. Everything runs in the browser, and the results download as a CSV.
+
+- **Inputs.** A time column and sunlight (W/m²) or cloud cover (%); temperature and wind speed are optional. Columns are detected from their names and can be changed. Any time step works and is averaged to hours. Common units are converted (kW/m², cloud as a fraction, kelvin, km/h). Day-first dates and timestamps at the end of a step are handled.
+- **Model.** TimeXer needs past generation, which a weather file does not have, so the tab uses a weather-only network with the same physics-guided output: a clear-sky fraction for each percentile × a clear-sky estimate computed for the entered location, time zone and panel size. There are three versions, for sunlight + cloud, sunlight only and cloud only.
+
+| Inputs (95 test days, 20 kW array) | MAE (kW) | RMSE (kW) | Coverage after calibration |
+| --- | --- | --- | --- |
+| Sunlight + cloud | 0.76 | 1.55 | 80% |
+| Sunlight only | 0.77 | 1.59 | 80% |
+| Cloud only | 0.77 | 1.61 | 80% |
+
+- These are close to TimeXer (0.79) and XGBoost (0.68), which both also use the previous day's generation.
+- The model was trained on the training and validation days. The test days set the 80% calibration and the risk-aware offsets, so the coverage on them is 80% by construction.
+- `python run_novel.py --step 4` retrains it and writes it into `web/index.html`. Use this to retrain on another site's data.
+- The page's clear-sky formula matches the Python one, and the browser's predictions for the sample week match the Python model exactly.
 
 ### Related work and what is new
 
