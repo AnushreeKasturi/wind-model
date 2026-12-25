@@ -1,0 +1,14 @@
+
+=== Data ===
+physics clear-sky factor k (kWh per kW per kW/m2)      0.835
+training windows (every 3 h)                            1169
+validation days                                           36
+test days                                                 91
+lookback / horizon (h)                               48 / 24
+
+=== Day-ahead solar forecast, 91 test days, 20 kW array (kW) ===
+                            MAE   RMSE  coverage_10_90_%  width_10_90  pinball  MAE daylight  night output (kWh)
+XGBoost (current best)    0.677  1.379            79.899        1.519    0.220         1.299               0.000
+TimeXer (physics-guided)  0.789  1.635            77.793        1.814    0.253         1.512               0.000
+Persistence               0.874  2.006            86.538        2.069    0.318         1.676               0.000
+TimeXer (plain)           0.885  1.555            82.875        2.598    0.327         1.482              79.959

@@ -1,0 +1,41 @@
+{
+  "k": 0.8352792549240415,
+  "scores": {
+    "XGBoost (current best)": {
+      "MAE": 0.6775,
+      "RMSE": 1.3793,
+      "coverage_10_90_%": 79.8993,
+      "width_10_90": 1.519,
+      "pinball": 0.22,
+      "MAE daylight": 1.299,
+      "night output (kWh)": 0.0
+    },
+    "TimeXer (physics-guided)": {
+      "MAE": 0.7885,
+      "RMSE": 1.6347,
+      "coverage_10_90_%": 77.793,
+      "width_10_90": 1.8145,
+      "pinball": 0.2528,
+      "MAE daylight": 1.5119,
+      "night output (kWh)": 0.0
+    },
+    "Persistence": {
+      "MAE": 0.8738,
+      "RMSE": 2.006,
+      "coverage_10_90_%": 86.5385,
+      "width_10_90": 2.0688,
+      "pinball": 0.3177,
+      "MAE daylight": 1.6755,
+      "night output (kWh)": 0.0
+    },
+    "TimeXer (plain)": {
+      "MAE": 0.8846,
+      "RMSE": 1.5555,
+      "coverage_10_90_%": 82.8755,
+      "width_10_90": 2.5983,
+      "pinball": 0.327,
+      "MAE daylight": 1.4824,
+      "night output (kWh)": 79.9588
+    }
+  }
+}

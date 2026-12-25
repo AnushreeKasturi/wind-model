@@ -10,3 +10,4 @@ models/*.keras
 # Python
 __pycache__/
 *.pyc
+results/novel/cache/
