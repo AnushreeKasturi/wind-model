@@ -1,4 +1,4 @@
-"""Rebuild every result from the raw files, in the right order (about an hour and a half).
+"""Rebuild every result from the raw files, in the right order (about two hours).
 
     python run_all.py
     python run_all.py run_wind.py 7    # resume from this step
@@ -11,6 +11,7 @@ ORDER = [("run_wind.py", [1, 2, 3, 4, 5, 8, 12, 6, 7, 9, 13, 14, 11]),
          ("run_solar.py", [1, 2, 3, 4, 5, 6, 7]),
          ("run_combined.py", [1, 2, 3, 5, 6, 7]),
          ("run_dsm.py", [1, 2, 3, 4]),
+         ("run_novel.py", [1, 2, 3]),
          ("run_wind.py", [10]), ("run_combined.py", [4])]  # last two refresh web/index.html
 
 jobs = [(script, n) for script, steps in ORDER for n in steps]

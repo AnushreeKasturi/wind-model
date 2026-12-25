@@ -1,0 +1,96 @@
+
+=== Scheduler-chosen percentile by hour, normal training days: tau = c_under / (c_under + c_over) ===
+      over cost/kWh, money only (kappa 0)  under cost/kWh, money only (kappa 0)  tau, money only (kappa 0)  over cost/kWh, violations cost 12 per kWh (kappa 12)  under cost/kWh, violations cost 12 per kWh (kappa 12)  tau, violations cost 12 per kWh (kappa 12)
+hour                                                                                                                                                                                                                                                               
+6                                   0.006                                 0.139                      0.895                                                 0.006                                                  0.139                                       0.895
+7                                   0.013                                 0.107                      0.838                                                 0.013                                                  0.107                                       0.838
+8                                   0.090                                 0.235                      0.711                                                 0.090                                                  0.235                                       0.711
+9                                   0.137                                 0.148                      0.549                                                 0.137                                                  0.148                                       0.549
+10                                  0.278                                 0.189                      0.476                                                 0.278                                                  0.189                                       0.476
+11                                  0.204                                 0.209                      0.496                                                 0.204                                                  0.209                                       0.496
+12                                  0.286                                 0.391                      0.609                                                 0.286                                                  0.391                                       0.609
+13                                  0.218                                 0.633                      0.627                                                 0.218                                                  0.633                                       0.627
+14                                  0.586                                 0.746                      0.614                                                 0.586                                                  0.746                                       0.614
+15                                  0.786                                 0.909                      0.554                                                 0.786                                                  0.909                                       0.554
+16                                  0.927                                 1.199                      0.595                                                 0.927                                                  1.199                                       0.595
+17                                  0.493                                 1.066                      0.624                                                 0.493                                                  1.066                                       0.624
+
+=== Scheduler-chosen percentile by hour, risk-aware (chances {'Normal': 0.8, 'Heat event': 0.1, 'Sudden PV drop': 0.1}) ===
+      over cost/kWh, risk-aware (kappa 0)  under cost/kWh, risk-aware (kappa 0)  tau, risk-aware (kappa 0)  over cost/kWh, risk-aware (kappa 12)  under cost/kWh, risk-aware (kappa 12)  tau, risk-aware (kappa 12)
+hour                                                                                                                                                                                                               
+6                                   2.131                                 1.313                      0.641                                 4.044                                  2.268                       0.602
+7                                   0.000                                 0.283                      0.542                                 0.070                                  0.379                       0.435
+8                                   0.129                                 0.068                      0.462                                 0.367                                  0.000                       0.348
+9                                   0.222                                 0.036                      0.195                                 0.628                                  0.000                       0.100
+10                                  0.537                                 0.000                      0.113                                 1.129                                  0.000                       0.100
+11                                  0.462                                 0.000                      0.100                                 1.155                                  0.000                       0.100
+12                                  0.595                                 0.000                      0.100                                 1.394                                  0.000                       0.100
+13                                  0.434                                 0.000                      0.100                                 1.396                                  0.000                       0.100
+14                                  0.904                                 0.000                      0.100                                 2.904                                  0.000                       0.100
+15                                  1.164                                 0.000                      0.100                                 3.781                                  0.000                       0.100
+16                                  1.503                                 0.000                      0.100                                 4.114                                  0.000                       0.100
+17                                  0.911                                 0.000                      0.100                                 2.170                                  0.000                       0.100
+
+=== Point forecasts on 91 test days ===
+                                       bias (kW)  MAE (kW)  share of hours over-predicted %
+model           point forecast                                                             
+XGBoost         median                     0.327     0.693                           48.990
+                money only (kappa 0)       0.262     0.695                           56.277
+                risk-aware (kappa 0)      -2.221     1.334                           21.861
+                risk-aware (kappa 12)     -2.383     1.378                           19.491
+TimeXer physics median                    -0.579     0.822                           34.943
+                money only (kappa 0)       0.270     0.820                           62.423
+                risk-aware (kappa 0)      -2.256     1.356                           24.583
+                risk-aware (kappa 12)     -2.407     1.396                           22.827
+
+=== Scheduling on the test days with each point forecast ===
+                                                                                          cost saving %  peak reduction %  days over planned peak %  kWh over peak per day
+case                                plan           model           point forecast                                                                                         
+Heat event (+5 deg C, not forecast) Calibrated 80% TimeXer physics median                          9.66             35.88                      1.10                   0.05
+                                                                   money only (kappa 0)            9.66             36.70                      1.10                   0.02
+                                                                   risk-aware (kappa 0)            9.73             34.16                      0.00                   0.00
+                                                                   risk-aware (kappa 12)           9.72             33.98                      0.00                   0.00
+                                                   XGBoost         median                          9.33             41.96                      6.59                   0.44
+                                                                   money only (kappa 0)            9.37             41.96                      5.49                   0.28
+                                                                   risk-aware (kappa 0)            9.70             36.78                      2.20                   0.05
+                                                                   risk-aware (kappa 12)           9.67             35.97                      3.30                   0.05
+                                    Deterministic  TimeXer physics median                          8.27             39.37                     34.07                   3.17
+                                                                   money only (kappa 0)            7.91             39.14                     48.35                   4.23
+                                                                   risk-aware (kappa 0)            9.61             37.31                      2.20                   0.27
+                                                                   risk-aware (kappa 12)           9.59             36.41                      3.30                   0.27
+                                                   XGBoost         median                          7.55             38.27                     56.04                   5.64
+                                                                   money only (kappa 0)            7.97             40.43                     47.25                   4.22
+                                                                   risk-aware (kappa 0)            9.67             37.87                      4.40                   0.20
+                                                                   risk-aware (kappa 12)           9.74             37.24                      3.30                   0.14
+Normal                              Calibrated 80% TimeXer physics median                         10.36             24.79                      0.00                   0.00
+                                                                   money only (kappa 0)           10.38             25.60                      0.00                   0.00
+                                                                   risk-aware (kappa 0)           10.12             22.48                      0.00                   0.00
+                                                                   risk-aware (kappa 12)          10.10             22.27                      0.00                   0.00
+                                                   XGBoost         median                         10.64             33.32                      0.00                   0.00
+                                                                   money only (kappa 0)           10.62             32.94                      0.00                   0.00
+                                                                   risk-aware (kappa 0)           10.22             25.92                      0.00                   0.00
+                                                                   risk-aware (kappa 12)          10.16             24.97                      0.00                   0.00
+                                    Deterministic  TimeXer physics median                         10.53             37.84                      3.30                   0.11
+                                                                   money only (kappa 0)           10.52             40.14                      4.40                   0.31
+                                                                   risk-aware (kappa 0)           10.28             27.15                      0.00                   0.00
+                                                                   risk-aware (kappa 12)          10.26             26.12                      0.00                   0.00
+                                                   XGBoost         median                         10.48             42.05                      6.59                   0.32
+                                                                   money only (kappa 0)           10.59             41.39                      4.40                   0.23
+                                                                   risk-aware (kappa 0)           10.36             27.92                      0.00                   0.00
+                                                                   risk-aware (kappa 12)          10.33             26.76                      0.00                   0.00
+Sudden PV drop (70% for 11-14 h)    Calibrated 80% TimeXer physics median                         12.93             49.06                      0.00                   0.00
+                                                                   money only (kappa 0)           12.90             49.57                      1.10                   0.01
+                                                                   risk-aware (kappa 0)           12.82             47.50                      0.00                   0.00
+                                                                   risk-aware (kappa 12)          12.80             47.35                      0.00                   0.00
+                                                   XGBoost         median                         12.67             54.20                      6.59                   0.23
+                                                                   money only (kappa 0)           12.65             53.95                      5.49                   0.20
+                                                                   risk-aware (kappa 0)           12.90             49.69                      2.20                   0.04
+                                                                   risk-aware (kappa 12)          12.87             49.01                      2.20                   0.04
+                                    Deterministic  TimeXer physics median                         11.68             54.45                     35.16                   1.90
+                                                                   money only (kappa 0)           11.41             54.84                     38.46                   3.06
+                                                                   risk-aware (kappa 0)           12.70             50.12                      5.49                   0.28
+                                                                   risk-aware (kappa 12)          12.71             49.44                      4.40                   0.30
+                                                   XGBoost         median                         11.21             55.33                     50.55                   3.27
+                                                                   money only (kappa 0)           11.51             55.74                     48.35                   2.88
+                                                                   risk-aware (kappa 0)           12.84             50.77                      2.20                   0.16
+                                                                   risk-aware (kappa 12)          12.90             50.26                      1.10                   0.08

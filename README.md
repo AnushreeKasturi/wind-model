@@ -12,6 +12,7 @@ Wind, solar and combined energy model for a student project. It turns weather-st
 - **The station's wind vane is mounted backwards.** Two public weather datasets match the logged directions only after a 180° turn, which is applied everywhere. See [Wind vane](#wind-vane-corrected).
 - **Forecasting the next half-hour of wind.** MLP and random forest are too close to separate (R² 0.82 and 0.80 on 10 held-out weeks). Their RMSE is 42–44% lower than the Weibull baseline's, but only 7–11% lower than simply repeating the last half-hour.
 - **Demand-side management (S6 plan).** Day-ahead 10/50/90% forecasts and flexible-load scheduling cut the assumed daily cost by about 11% and the peak by 35–40%. Planning for forecast uncertainty almost removes the hours above the planned peak (from 41–44% of days to 14% when the weather turns out worse than forecast). Calibrating the forecast ranges cuts that further, to about 6%. See [Demand-side management](#demand-side-management-s6-plan).
+- **Novel model.** A physics-guided TimeXer transformer, plus a forecast percentile chosen by the scheduler for the risks it expects. With one forecast, this cuts the days over the planned peak in an unforecast heat event from 56% to 4% and saves more, at the price of a smaller peak cut on normal days. See [Novel model](#novel-model-physics-guided-timexer-and-a-risk-aware-forecast-percentile).
 - **Main caveats.** One station, about 15 months with gaps, and an assumed sensor height, turbine, panel and prices. See [Limits](#limits).
 
 ![Measured wind rose: how often the wind blows from each direction, and each direction's share of wind energy](results/figures/step2_wind_rose_measured.png)
@@ -23,9 +24,9 @@ Wind, solar and combined energy model for a student project. It turns weather-st
 ```
 pip install -r requirements.txt
 # put the source files in data/raw/ (see Data), then:
-python run_all.py                  # every step in the right order, about an hour
+python run_all.py                  # every step in the right order, about two hours
 python run_all.py run_wind.py 7    # resume from a given step
-python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7, run_dsm 1-4)
+python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7, run_dsm 1-4, run_novel 1-3)
 python -m pytest                   # quick checks of the formulas, no data needed
 python make_graphs.py              # summary graphs from saved results, in results/summary_figures/
 ```
@@ -522,6 +523,58 @@ Mostly solar: panels facing south at 10-15° tilt. Wind is optional and useful m
 - The data covers about 13 months of complete days (January 2024 – February 2025), not several years.
 - Hourly steps, not 15 minutes.
 - To keep the plan fast, it does not rule out charging and discharging the battery in the same hour. The hour-by-hour run never does both.
+
+## Novel model: physics-guided TimeXer and a risk-aware forecast percentile
+
+`run_novel.py` adds a newer forecasting model and a new way of choosing what it should predict. It forecasts day-ahead solar on the same hourly data, test days and scheduler as the demand-side management steps.
+
+**Main result.** The scheduler itself measures how much over- and under-forecasting solar cost at each hour, under the surprises the planner expects. From those costs it sets which percentile the forecast should aim at (the newsvendor rule, percentile = under-cost / (under-cost + over-cost)). With one forecast and no scenarios, this cuts the days over the planned peak in an unforecast heat event from 56% to 4%, and raises the cost saving from 7.6% to 9.7%. The price is a smaller peak cut on normal days (28% instead of 42%).
+
+**Assumptions.** The planner's expected surprises are assumed: a normal day 80% of the time, an unforecast +5 °C heat event 10%, and a sudden 70% solar drop at midday 10%. The percentiles are measured on the training days only. The test days use the same kinds of events, so the chances set how cautious the plan is.
+
+### Step 1: physics-guided TimeXer
+
+TimeXer (NeurIPS 2024) is a transformer for forecasting one series from outside variables. The past solar output is cut into 6-hour patches, and each weather variable (archived day-ahead forecast of sunlight, cloud and temperature, clear-sky sunlight, calendar) becomes one token that the model reads through cross-attention. The change made here is the output: the model predicts a clear-sky fraction between 0 and 1.3 for each percentile, and power = fraction × the clear-sky estimate. So it never predicts solar at night, and its 10th, 50th and 90th percentiles never cross. It is built in Keras (`src/timexer.py`), uses 48 hours of history, and averages 3 training runs.
+
+| Model (91 test days, 20 kW array) | MAE (kW) | Pinball | 10–90% coverage | Range width (kW) | Solar predicted at night |
+| --- | --- | --- | --- | --- | --- |
+| XGBoost (current best) | **0.68** | **0.220** | 80% | **1.52** | 0 |
+| **TimeXer, physics-guided** | 0.79 | 0.253 | 78% | 1.81 | **0** |
+| Persistence | 0.87 | 0.318 | 87% | 2.07 | 0 |
+| TimeXer, plain | 0.89 | 0.327 | 83% | 2.60 | 80 kWh |
+
+- The physics guidance helps: compared with plain TimeXer, it cuts the MAE by 11% and the pinball loss by 23%, and makes the range 30% narrower.
+- XGBoost is still about 15% more accurate. With about 13 months of data this is expected; transformers usually need more.
+- Both TimeXer versions were trained on the same days as XGBoost (training + validation), with the number of epochs chosen on the validation days. Report: `results/novel/step1_timexer_report.txt`.
+
+![Day-ahead solar forecast for one test week, XGBoost and physics-guided TimeXer](results/novel/figures/step1_timexer_week.png)
+
+### Step 2: decision-weighted training
+
+Each hour's errors were weighted by how much a solar shortfall in that hour costs the scheduler, measured on the training days. The weights came out almost flat (0.90–1.11), because the battery absorbs most shortfalls on a normal day, so this changed little (MAE 0.69 to 0.69 for XGBoost). It did show one thing clearly. XGBoost over-predicts midday solar by about 0.4 kW, while TimeXer under-predicts it by about 0.8 kW. As a result, TimeXer's plans break the peak far less often in bad weather (1.1% of heat-event days against 6.6% with calibrated 80% ranges), but they also cut the peak less on normal days. Report: `results/novel/step2_decision_report.txt`.
+
+### Step 3: risk-aware percentile chosen by the scheduler
+
+On every training day and every daylight hour, the plan is made with solar 30% too high, then 30% too low, for a 3-hour block. Each plan is operated on the real day and on the same day with an unforecast heat event or solar drop, and the extra cost per kWh of error is averaged with the chances above. Measured on normal days only, the best percentile is close to the median (0.48–0.63), so it changes little. With the expected surprises included, over-forecasting becomes clearly costly, and the scheduler picks the 10th percentile from 9:00 to 17:00. Each test day's forecast of that percentile is the model's median plus that percentile of its errors over the previous 30 days.
+
+| Single-forecast plan, 91 test days | Days over planned peak, heat event | Cost saving, heat event | Days over planned peak, solar drop | Peak reduction, normal days |
+| --- | --- | --- | --- | --- |
+| XGBoost median | 56% | 7.6% | 51% | **42%** |
+| **XGBoost, risk-aware percentile** | **4.4%** | **9.7%** | **2.2%** | 28% |
+| TimeXer physics median | 34% | 8.3% | 35% | 38% |
+| **TimeXer physics, risk-aware percentile** | **2.2%** | **9.6%** | 5.5% | 27% |
+| *For comparison: XGBoost, calibrated 80% range with 3 scenarios* | 6.6% | 9.3% | 6.6% | 33% |
+
+- With one forecast, the risk-aware percentile gives fewer violations and more saving in bad weather than the 3-scenario plan with calibrated ranges.
+- It works with both models, so it is a method for any probabilistic forecaster, not a feature of one model.
+- Adding a penalty of ₹12 per kWh above the planned peak barely changes it, because the percentile is already at the cautious limit of 0.1.
+- Report: `results/novel/step3_decision_quantile_report.txt`.
+
+![Risk-aware percentile against the median and the calibrated 3-scenario plan](results/novel/figures/step3_risk_aware.png)
+
+### Related work and what is new
+
+TimeXer has been applied to solar forecasting before, and so have physics-guided transformers, conformal calibration of solar ranges, conformal ranges in scheduling, and training forecasts on scheduling cost (for single-number forecasts). What this project adds is letting the scheduler measure the cost of over- and under-forecasting, including the surprises the planner expects, and turning it into the percentile each hour's forecast should aim at. A short literature search found no paper doing this. A full search is still needed before claiming it.
 
 ## Next steps
 

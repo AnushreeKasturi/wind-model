@@ -1,0 +1,496 @@
+{
+ "weights": [
+  {
+   "hour": 0,
+   "cost_per_kwh_shortfall": NaN,
+   "weight": 1.0
+  },
+  {
+   "hour": 1,
+   "cost_per_kwh_shortfall": NaN,
+   "weight": 1.0
+  },
+  {
+   "hour": 2,
+   "cost_per_kwh_shortfall": NaN,
+   "weight": 1.0
+  },
+  {
+   "hour": 3,
+   "cost_per_kwh_shortfall": NaN,
+   "weight": 1.0
+  },
+  {
+   "hour": 4,
+   "cost_per_kwh_shortfall": NaN,
+   "weight": 1.0
+  },
+  {
+   "hour": 5,
+   "cost_per_kwh_shortfall": NaN,
+   "weight": 1.0
+  },
+  {
+   "hour": 6,
+   "cost_per_kwh_shortfall": 8.0,
+   "weight": 0.8993
+  },
+  {
+   "hour": 7,
+   "cost_per_kwh_shortfall": 8.0,
+   "weight": 0.8993
+  },
+  {
+   "hour": 8,
+   "cost_per_kwh_shortfall": 8.176,
+   "weight": 0.919
+  },
+  {
+   "hour": 9,
+   "cost_per_kwh_shortfall": 8.4284,
+   "weight": 0.9474
+  },
+  {
+   "hour": 10,
+   "cost_per_kwh_shortfall": 8.8939,
+   "weight": 0.9997
+  },
+  {
+   "hour": 11,
+   "cost_per_kwh_shortfall": 8.6914,
+   "weight": 0.977
+  },
+  {
+   "hour": 12,
+   "cost_per_kwh_shortfall": 8.4697,
+   "weight": 0.9521
+  },
+  {
+   "hour": 13,
+   "cost_per_kwh_shortfall": 9.0097,
+   "weight": 1.0128
+  },
+  {
+   "hour": 14,
+   "cost_per_kwh_shortfall": 9.7044,
+   "weight": 1.0908
+  },
+  {
+   "hour": 15,
+   "cost_per_kwh_shortfall": 9.8149,
+   "weight": 1.1033
+  },
+  {
+   "hour": 16,
+   "cost_per_kwh_shortfall": 9.6792,
+   "weight": 1.088
+  },
+  {
+   "hour": 17,
+   "cost_per_kwh_shortfall": 9.8867,
+   "weight": 1.1113
+  },
+  {
+   "hour": 18,
+   "cost_per_kwh_shortfall": NaN,
+   "weight": 1.0
+  },
+  {
+   "hour": 19,
+   "cost_per_kwh_shortfall": NaN,
+   "weight": 1.0
+  },
+  {
+   "hour": 20,
+   "cost_per_kwh_shortfall": NaN,
+   "weight": 1.0
+  },
+  {
+   "hour": 21,
+   "cost_per_kwh_shortfall": NaN,
+   "weight": 1.0
+  },
+  {
+   "hour": 22,
+   "cost_per_kwh_shortfall": NaN,
+   "weight": 1.0
+  },
+  {
+   "hour": 23,
+   "cost_per_kwh_shortfall": NaN,
+   "weight": 1.0
+  }
+ ],
+ "accuracy": [
+  {
+   "model": "XGBoost",
+   "MAE (kW)": 0.6928,
+   "RMSE (kW)": 1.4319,
+   "pinball": 0.2315,
+   "decision-weighted MAE (kW)": 0.6949,
+   "coverage at 80% (daylight)": 80.597,
+   "coverage at 90% (daylight)": 89.7278,
+   "width at 80% (kW)": 4.3862,
+   "width at 90% (kW)": 5.8215
+  },
+  {
+   "model": "XGBoost (decision-focused)",
+   "MAE (kW)": 0.6914,
+   "RMSE (kW)": 1.4299,
+   "pinball": 0.2294,
+   "decision-weighted MAE (kW)": 0.6932,
+   "coverage at 80% (daylight)": 80.9482,
+   "coverage at 90% (daylight)": 90.079,
+   "width at 80% (kW)": 4.4051,
+   "width at 90% (kW)": 5.7976
+  },
+  {
+   "model": "TimeXer physics",
+   "MAE (kW)": 0.8225,
+   "RMSE (kW)": 1.6678,
+   "pinball": 0.2666,
+   "decision-weighted MAE (kW)": 0.8237,
+   "coverage at 80% (daylight)": 77.0852,
+   "coverage at 90% (daylight)": 87.1817,
+   "width at 80% (kW)": 4.872,
+   "width at 90% (kW)": 5.9559
+  },
+  {
+   "model": "TimeXer physics (decision-focused)",
+   "MAE (kW)": 0.772,
+   "RMSE (kW)": 1.5718,
+   "pinball": 0.2482,
+   "decision-weighted MAE (kW)": 0.772,
+   "coverage at 80% (daylight)": 78.7533,
+   "coverage at 90% (daylight)": 87.4451,
+   "width at 80% (kW)": 4.6374,
+   "width at 90% (kW)": 5.6408
+  }
+ ],
+ "scheduling": [
+  {
+   "case": "Normal",
+   "model": "XGBoost",
+   "plan": "Deterministic",
+   "cost saving %": 10.4784,
+   "peak reduction %": 42.0489,
+   "days over planned peak %": 6.5934,
+   "kWh over peak per day": 0.3179
+  },
+  {
+   "case": "Normal",
+   "model": "XGBoost",
+   "plan": "Calibrated 80%",
+   "cost saving %": 10.6386,
+   "peak reduction %": 33.3165,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  },
+  {
+   "case": "Normal",
+   "model": "XGBoost",
+   "plan": "Calibrated 90%",
+   "cost saving %": 10.5291,
+   "peak reduction %": 29.481,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  },
+  {
+   "case": "Normal",
+   "model": "XGBoost (decision-focused)",
+   "plan": "Deterministic",
+   "cost saving %": 10.4603,
+   "peak reduction %": 41.9128,
+   "days over planned peak %": 6.5934,
+   "kWh over peak per day": 0.3605
+  },
+  {
+   "case": "Normal",
+   "model": "XGBoost (decision-focused)",
+   "plan": "Calibrated 80%",
+   "cost saving %": 10.6449,
+   "peak reduction %": 33.1286,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  },
+  {
+   "case": "Normal",
+   "model": "XGBoost (decision-focused)",
+   "plan": "Calibrated 90%",
+   "cost saving %": 10.5278,
+   "peak reduction %": 29.5219,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  },
+  {
+   "case": "Normal",
+   "model": "TimeXer physics",
+   "plan": "Deterministic",
+   "cost saving %": 10.5322,
+   "peak reduction %": 37.8432,
+   "days over planned peak %": 3.2967,
+   "kWh over peak per day": 0.1148
+  },
+  {
+   "case": "Normal",
+   "model": "TimeXer physics",
+   "plan": "Calibrated 80%",
+   "cost saving %": 10.3576,
+   "peak reduction %": 24.7891,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  },
+  {
+   "case": "Normal",
+   "model": "TimeXer physics",
+   "plan": "Calibrated 90%",
+   "cost saving %": 10.2039,
+   "peak reduction %": 22.5881,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  },
+  {
+   "case": "Normal",
+   "model": "TimeXer physics (decision-focused)",
+   "plan": "Deterministic",
+   "cost saving %": 10.5494,
+   "peak reduction %": 38.3325,
+   "days over planned peak %": 3.2967,
+   "kWh over peak per day": 0.1576
+  },
+  {
+   "case": "Normal",
+   "model": "TimeXer physics (decision-focused)",
+   "plan": "Calibrated 80%",
+   "cost saving %": 10.4181,
+   "peak reduction %": 26.5562,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  },
+  {
+   "case": "Normal",
+   "model": "TimeXer physics (decision-focused)",
+   "plan": "Calibrated 90%",
+   "cost saving %": 10.2856,
+   "peak reduction %": 24.0621,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "model": "XGBoost",
+   "plan": "Deterministic",
+   "cost saving %": 7.5522,
+   "peak reduction %": 38.2661,
+   "days over planned peak %": 56.044,
+   "kWh over peak per day": 5.6408
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "model": "XGBoost",
+   "plan": "Calibrated 80%",
+   "cost saving %": 9.3269,
+   "peak reduction %": 41.9624,
+   "days over planned peak %": 6.5934,
+   "kWh over peak per day": 0.438
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "model": "XGBoost",
+   "plan": "Calibrated 90%",
+   "cost saving %": 9.524,
+   "peak reduction %": 39.3914,
+   "days over planned peak %": 4.3956,
+   "kWh over peak per day": 0.2173
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "model": "XGBoost (decision-focused)",
+   "plan": "Deterministic",
+   "cost saving %": 7.6886,
+   "peak reduction %": 38.9962,
+   "days over planned peak %": 54.9451,
+   "kWh over peak per day": 5.5662
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "model": "XGBoost (decision-focused)",
+   "plan": "Calibrated 80%",
+   "cost saving %": 9.3352,
+   "peak reduction %": 41.8291,
+   "days over planned peak %": 6.5934,
+   "kWh over peak per day": 0.4119
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "model": "XGBoost (decision-focused)",
+   "plan": "Calibrated 90%",
+   "cost saving %": 9.5259,
+   "peak reduction %": 39.3789,
+   "days over planned peak %": 4.3956,
+   "kWh over peak per day": 0.2109
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "model": "TimeXer physics",
+   "plan": "Deterministic",
+   "cost saving %": 8.2693,
+   "peak reduction %": 39.3727,
+   "days over planned peak %": 34.0659,
+   "kWh over peak per day": 3.1664
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "model": "TimeXer physics",
+   "plan": "Calibrated 80%",
+   "cost saving %": 9.6623,
+   "peak reduction %": 35.8796,
+   "days over planned peak %": 1.0989,
+   "kWh over peak per day": 0.0505
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "model": "TimeXer physics",
+   "plan": "Calibrated 90%",
+   "cost saving %": 9.6671,
+   "peak reduction %": 34.1559,
+   "days over planned peak %": 1.0989,
+   "kWh over peak per day": 0.017
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "model": "TimeXer physics (decision-focused)",
+   "plan": "Deterministic",
+   "cost saving %": 8.2839,
+   "peak reduction %": 40.1219,
+   "days over planned peak %": 35.1648,
+   "kWh over peak per day": 3.0508
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "model": "TimeXer physics (decision-focused)",
+   "plan": "Calibrated 80%",
+   "cost saving %": 9.6703,
+   "peak reduction %": 37.5477,
+   "days over planned peak %": 1.0989,
+   "kWh over peak per day": 0.0131
+  },
+  {
+   "case": "Heat event (+5 deg C, not forecast)",
+   "model": "TimeXer physics (decision-focused)",
+   "plan": "Calibrated 90%",
+   "cost saving %": 9.7092,
+   "peak reduction %": 35.5019,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "model": "XGBoost",
+   "plan": "Deterministic",
+   "cost saving %": 11.2064,
+   "peak reduction %": 55.3316,
+   "days over planned peak %": 50.5495,
+   "kWh over peak per day": 3.2717
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "model": "XGBoost",
+   "plan": "Calibrated 80%",
+   "cost saving %": 12.6685,
+   "peak reduction %": 54.205,
+   "days over planned peak %": 6.5934,
+   "kWh over peak per day": 0.2335
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "model": "XGBoost",
+   "plan": "Calibrated 90%",
+   "cost saving %": 12.9129,
+   "peak reduction %": 52.1162,
+   "days over planned peak %": 2.1978,
+   "kWh over peak per day": 0.0394
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "model": "XGBoost (decision-focused)",
+   "plan": "Deterministic",
+   "cost saving %": 11.2607,
+   "peak reduction %": 55.4835,
+   "days over planned peak %": 49.4505,
+   "kWh over peak per day": 3.2296
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "model": "XGBoost (decision-focused)",
+   "plan": "Calibrated 80%",
+   "cost saving %": 12.6538,
+   "peak reduction %": 54.1186,
+   "days over planned peak %": 7.6923,
+   "kWh over peak per day": 0.1774
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "model": "XGBoost (decision-focused)",
+   "plan": "Calibrated 90%",
+   "cost saving %": 12.9008,
+   "peak reduction %": 52.1504,
+   "days over planned peak %": 2.1978,
+   "kWh over peak per day": 0.0281
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "model": "TimeXer physics",
+   "plan": "Deterministic",
+   "cost saving %": 11.6777,
+   "peak reduction %": 54.4496,
+   "days over planned peak %": 35.1648,
+   "kWh over peak per day": 1.9039
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "model": "TimeXer physics",
+   "plan": "Calibrated 80%",
+   "cost saving %": 12.9298,
+   "peak reduction %": 49.0585,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "model": "TimeXer physics",
+   "plan": "Calibrated 90%",
+   "cost saving %": 12.9615,
+   "peak reduction %": 47.5677,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "model": "TimeXer physics (decision-focused)",
+   "plan": "Deterministic",
+   "cost saving %": 11.6733,
+   "peak reduction %": 55.0916,
+   "days over planned peak %": 35.1648,
+   "kWh over peak per day": 1.7935
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "model": "TimeXer physics (decision-focused)",
+   "plan": "Calibrated 80%",
+   "cost saving %": 12.8755,
+   "peak reduction %": 50.2554,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  },
+  {
+   "case": "Sudden PV drop (70% for 11-14 h)",
+   "model": "TimeXer physics (decision-focused)",
+   "plan": "Calibrated 90%",
+   "cost saving %": 12.9542,
+   "peak reduction %": 48.5661,
+   "days over planned peak %": 0.0,
+   "kWh over peak per day": 0.0
+  }
+ ]
+}

@@ -152,3 +152,24 @@ def test_conformal_offset_reaches_target_coverage():
     off = D.conformal_offset(D.conformity_scores(y[:2000], lo[:2000], hi[:2000]), 0.8)
     covered = (y[2000:] >= lo[2000:] - off) & (y[2000:] <= hi[2000:] + off)
     assert off > 0 and abs(covered.mean() - 0.8) < 0.03
+
+
+def test_physics_timexer_is_zero_at_night_and_ordered():
+    from src import timexer as TX
+    m = TX.build(48, 24, 3, d=16, heads=2, blocks=1, physics=True)
+    rng = np.random.default_rng(0)
+    cap = np.tile(np.r_[np.zeros(6), np.linspace(0.1, 0.8, 12), np.zeros(6)], (4, 1)).astype("float32")
+    q = m.predict([rng.random((4, 48), dtype="float32"), rng.random((4, 3, 72), dtype="float32"), cap], verbose=0)
+    assert q.shape == (4, 24, 3)
+    assert np.all(q[:, :6] == 0) and np.all(q[:, -6:] == 0)          # no solar at night
+    assert np.all(np.diff(q, axis=-1) >= -1e-6)                     # q10 <= q50 <= q90
+    assert np.all(q[..., 1] <= 1.3 * cap + 1e-6)                    # median never above 1.3 x clear-sky
+
+
+def test_pinball_loss_keeps_one_value_per_hour_for_weights():
+    from src import timexer as TX
+    y = np.zeros((2, 24), "float32")
+    p = np.ones((2, 24, 3), "float32")
+    loss = np.asarray(TX.pinball_loss(y, p))
+    assert loss.shape == (2, 24)
+    assert np.allclose(loss, np.mean([0.9, 0.5, 0.1]))               # over-forecast by 1: (1 - tau) each

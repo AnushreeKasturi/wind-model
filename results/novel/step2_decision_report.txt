@@ -1,0 +1,64 @@
+
+=== Decision weights from the scheduler (training days): cost of 1 kWh solar shortfall by hour ===
+      cost_per_kwh_shortfall  weight
+hour                                
+6                       8.00    0.90
+7                       8.00    0.90
+8                       8.18    0.92
+9                       8.43    0.95
+10                      8.89    1.00
+11                      8.69    0.98
+12                      8.47    0.95
+13                      9.01    1.01
+14                      9.70    1.09
+15                      9.81    1.10
+16                      9.68    1.09
+17                      9.89    1.11
+
+=== Forecast quality on 91 test days (models trained on training days only) ===
+                                    MAE (kW)  RMSE (kW)  pinball  decision-weighted MAE (kW)  coverage at 80% (daylight)  coverage at 90% (daylight)  width at 80% (kW)  width at 90% (kW)
+model                                                                                                                                                                                     
+XGBoost                                0.693      1.432    0.232                       0.695                      80.597                      89.728              4.386              5.822
+XGBoost (decision-focused)             0.691      1.430    0.229                       0.693                      80.948                      90.079              4.405              5.798
+TimeXer physics                        0.822      1.668    0.267                       0.824                      77.085                      87.182              4.872              5.956
+TimeXer physics (decision-focused)     0.772      1.572    0.248                       0.772                      78.753                      87.445              4.637              5.641
+
+=== Scheduling on the test days, by forecast model and plan ===
+                                                                                       cost saving %  peak reduction %  days over planned peak %  kWh over peak per day
+case                                plan           model                                                                                                               
+Heat event (+5 deg C, not forecast) Calibrated 80% TimeXer physics                              9.66             35.88                      1.10                   0.05
+                                                   TimeXer physics (decision-focused)           9.67             37.55                      1.10                   0.01
+                                                   XGBoost                                      9.33             41.96                      6.59                   0.44
+                                                   XGBoost (decision-focused)                   9.34             41.83                      6.59                   0.41
+                                    Calibrated 90% TimeXer physics                              9.67             34.16                      1.10                   0.02
+                                                   TimeXer physics (decision-focused)           9.71             35.50                      0.00                   0.00
+                                                   XGBoost                                      9.52             39.39                      4.40                   0.22
+                                                   XGBoost (decision-focused)                   9.53             39.38                      4.40                   0.21
+                                    Deterministic  TimeXer physics                              8.27             39.37                     34.07                   3.17
+                                                   TimeXer physics (decision-focused)           8.28             40.12                     35.16                   3.05
+                                                   XGBoost                                      7.55             38.27                     56.04                   5.64
+                                                   XGBoost (decision-focused)                   7.69             39.00                     54.95                   5.57
+Normal                              Calibrated 80% TimeXer physics                             10.36             24.79                      0.00                   0.00
+                                                   TimeXer physics (decision-focused)          10.42             26.56                      0.00                   0.00
+                                                   XGBoost                                     10.64             33.32                      0.00                   0.00
+                                                   XGBoost (decision-focused)                  10.64             33.13                      0.00                   0.00
+                                    Calibrated 90% TimeXer physics                             10.20             22.59                      0.00                   0.00
+                                                   TimeXer physics (decision-focused)          10.29             24.06                      0.00                   0.00
+                                                   XGBoost                                     10.53             29.48                      0.00                   0.00
+                                                   XGBoost (decision-focused)                  10.53             29.52                      0.00                   0.00
+                                    Deterministic  TimeXer physics                             10.53             37.84                      3.30                   0.11
+                                                   TimeXer physics (decision-focused)          10.55             38.33                      3.30                   0.16
+                                                   XGBoost                                     10.48             42.05                      6.59                   0.32
+                                                   XGBoost (decision-focused)                  10.46             41.91                      6.59                   0.36
+Sudden PV drop (70% for 11-14 h)    Calibrated 80% TimeXer physics                             12.93             49.06                      0.00                   0.00
+                                                   TimeXer physics (decision-focused)          12.88             50.26                      0.00                   0.00
+                                                   XGBoost                                     12.67             54.20                      6.59                   0.23
+                                                   XGBoost (decision-focused)                  12.65             54.12                      7.69                   0.18
+                                    Calibrated 90% TimeXer physics                             12.96             47.57                      0.00                   0.00
+                                                   TimeXer physics (decision-focused)          12.95             48.57                      0.00                   0.00
+                                                   XGBoost                                     12.91             52.12                      2.20                   0.04
+                                                   XGBoost (decision-focused)                  12.90             52.15                      2.20                   0.03
+                                    Deterministic  TimeXer physics                             11.68             54.45                     35.16                   1.90
+                                                   TimeXer physics (decision-focused)          11.67             55.09                     35.16                   1.79
+                                                   XGBoost                                     11.21             55.33                     50.55                   3.27
+                                                   XGBoost (decision-focused)                  11.26             55.48                     49.45                   3.23
