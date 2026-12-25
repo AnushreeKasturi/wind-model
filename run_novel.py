@@ -3,6 +3,7 @@
     python run_novel.py --step 1    # physics-guided TimeXer vs plain TimeXer vs XGBoost (forecast quality)
     python run_novel.py --step 2    # decision-focused training, calibration, and scheduling with each model
     python run_novel.py --step 3    # scheduler-chosen percentile (newsvendor rule) as the point forecast
+    python run_novel.py --step 4    # weather-only model for the web page's Predict tab (written into web/index.html)
 
 Needs run_dsm.py steps 1-2 (features/dsm_hourly.parquet, features/dsm_forecasts.parquet).
 """
@@ -601,6 +602,119 @@ def step3() -> None:
     plot_step3()
 
 
+# ---------------------------------------------------------------- step 4: model for the web page's Predict tab
+WEB_VARIANTS = {"irradiance + cloud": ("ghi", "cloud"), "irradiance": ("ghi",), "cloud": ("cloud",)}
+
+
+def clear_sky_hourly(index: pd.DatetimeIndex, lat: float, lon: float, tz: float) -> np.ndarray:
+    """Haurwitz clear-sky GHI (W/m2), averaged over four points inside each hour that starts at index.
+    The same formula runs in the web page (NOAA solar position), so the two always agree."""
+    doy = index.dayofyear.to_numpy()[:, None]
+    hr = index.hour.to_numpy()[:, None] + np.array([0.125, 0.375, 0.625, 0.875])[None, :]
+    g = 2 * np.pi / 365 * (doy - 1 + (hr - 12) / 24)
+    eqt = 229.18 * (0.000075 + 0.001868 * np.cos(g) - 0.032077 * np.sin(g) - 0.014615 * np.cos(2 * g) - 0.040849 * np.sin(2 * g))
+    dec = (0.006918 - 0.399912 * np.cos(g) + 0.070257 * np.sin(g) - 0.006758 * np.cos(2 * g) + 0.000907 * np.sin(2 * g)
+           - 0.002697 * np.cos(3 * g) + 0.00148 * np.sin(3 * g))
+    ha = np.deg2rad((hr * 60 + eqt + 4 * lon - 60 * tz) / 4 - 180)
+    phi = np.deg2rad(lat)
+    cz = np.sin(phi) * np.sin(dec) + np.cos(phi) * np.cos(dec) * np.cos(ha)
+    ghi = np.where(cz > 0.01, 1098 * cz * np.exp(-0.057 / np.maximum(cz, 0.01)), 0.0)
+    return ghi.mean(1)
+
+
+def web_features(ghi, cloud, temp, clear, index, variant) -> np.ndarray:
+    """Per-hour inputs, in the order the web page builds them."""
+    cols = []
+    if "ghi" in WEB_VARIANTS[variant]:
+        cols += [np.where(clear > 20, np.clip(ghi / np.maximum(clear, 1), 0, 1.5), 0.0), ghi / 1000]
+    if "cloud" in WEB_VARIANTS[variant]:
+        cols += [cloud / 100]
+    hr, doy = index.hour.to_numpy() + 0.5, index.dayofyear.to_numpy()
+    cols += [(temp - 25) / 10, clear / 1000, np.sin(2 * np.pi * hr / 24), np.cos(2 * np.pi * hr / 24),
+             np.sin(2 * np.pi * doy / 365.25), np.cos(2 * np.pi * doy / 365.25)]
+    return np.column_stack(cols).astype("float32")
+
+
+def step4() -> None:
+    """Weather-only physics-guided quantile network for the Predict tab, exported into web/index.html.
+
+    Inputs per hour: forecast or measured irradiance and/or cloud cover, temperature, clear-sky
+    sunlight and the calendar. Output: P10/P50/P90 as a clear-sky fraction x the clear-sky estimate,
+    like the physics-guided TimeXer (which needs past generation, so it cannot run on a weather file
+    alone). Trained on training + validation days; the test days give the reported accuracy and the
+    calibration: the 80% conformal offset and the risk-aware percentile offsets (step 3)."""
+    import tensorflow as tf
+    from run_wind import CONFIG
+    from src import timexer as TX
+    pd.set_option("display.width", 250)
+    h = pd.read_parquet(ROOT / "features/dsm_hourly.parquet")
+    lat, lon, tz = CONFIG["site"]["lat"], CONFIG["site"]["lon"], 5.5
+    clear = clear_sky_hourly(h.index, lat, lon, tz)
+    fitm = (h["role"] != "test").to_numpy()
+    sunny = fitm & (clear > 300)
+    k = float(np.quantile(h["pv_kwh_per_kw"].to_numpy()[sunny] / (clear[sunny] / 1000), 0.95))
+    cap = (k * clear / 1000).astype("float32")
+    y = h["pv_kwh_per_kw"].to_numpy().astype("float32")
+    tau = pd.read_csv(OUT / "decision_tau_risk.csv", index_col=0)["tau, risk-aware (kappa 0)"].fillna(0.5).to_numpy()
+    norm = np.maximum(clear / 1000, 0.05)
+    lit = clear > 0
+    test = ~fitm
+    rows, export = [], {"k": k, "site": {"lat": lat, "lon": lon, "tz": tz}, "variants": {}}
+    for name in WEB_VARIANTS:
+        X = web_features(h["om_ghi"].to_numpy(), h["om_cloud"].to_numpy(), h["om_temp"].to_numpy(), clear, h.index, name)
+        mu, sd = X[fitm].mean(0), X[fitm].std(0) + 1e-6
+        Z = (X - mu) / sd
+        tf.keras.utils.set_random_seed(SEED)
+        inp, c_in = tf.keras.Input((X.shape[1],)), tf.keras.Input((1,))
+        z = tf.keras.layers.Dense(32, activation="gelu")(inp)
+        z = tf.keras.layers.Dense(32, activation="gelu")(z)
+        z = tf.keras.layers.Reshape((1, 3))(tf.keras.layers.Dense(3)(z))   # one "hour" per sample
+        out = TX.PhysicsQuantiles()(z, c_in)                                  # (B, 1, 3)
+        m = tf.keras.Model([inp, c_in], out)
+        m.compile(optimizer=tf.keras.optimizers.Adam(3e-3), loss=TX.pinball_loss)
+        m.fit([Z[fitm], cap[fitm, None]], y[fitm, None], epochs=60, batch_size=128, verbose=0)
+        q = m.predict([Z, cap[:, None]], verbose=0)[:, 0, :]
+        sc = D.interval_scores(y[test] * SYSTEM["pv_kw"], q[test] * SYSTEM["pv_kw"])
+        score = D.conformity_scores(y[test & lit], q[test & lit, 0], q[test & lit, 2], norm[test & lit])
+        off80 = float(D.conformal_offset(score, 0.8))
+        r = (y[test & lit] - q[test & lit, 1]) / norm[test & lit]
+        risk_off = [float(np.quantile(r, t)) for t in tau]
+        lo = np.minimum(q[:, 0] - off80 * norm, q[:, 1]).clip(0) * lit
+        hi = np.maximum(q[:, 2] + off80 * norm, q[:, 1]) * lit
+        rows.append({"inputs": name, "MAE (kW)": sc["MAE"], "RMSE (kW)": sc["RMSE"], "pinball": sc["pinball"],
+                     "raw 10-90% coverage (daylight) %": 100 * float(((y >= q[:, 0]) & (y <= q[:, 2]))[test & lit].mean()),
+                     "calibrated 80% coverage (daylight) %": 100 * float(((y >= lo) & (y <= hi))[test & lit].mean())})
+        W = [np.round(w.astype(float), 5).tolist() for w in m.get_weights()]
+        export["variants"][name] = {"mu": mu.tolist(), "sd": sd.tolist(), "W": W, "off80": off80,
+                                    "risk_off": risk_off, "mae_kw_20": sc["MAE"]}
+        tf.keras.backend.clear_session()
+    acc = pd.DataFrame(rows).set_index("inputs")
+    report = [show(f"Predict-tab model on {int(test.sum() / 24)} test days (20 kW array). Clear-sky factor k = {k:.3f}", acc.round(3))]
+    export["tau"] = tau.tolist()
+    sample = h.loc[h["role"] == "test"].iloc[24 * 20:24 * 27]
+    wf = pd.read_parquet(ROOT / "features/wind_features.parquet")["wind_speed"]
+    wind_h = wf.groupby((wf.index - pd.Timedelta(minutes=1)).floor("h")).mean()
+    lines = ["time,shortwave_radiation_wm2,cloud_cover_pct,temperature_c,wind_speed_ms"]
+    for ts, rr in sample.iterrows():
+        ws = wind_h.get(ts, np.nan)
+        lines.append(f"{ts:%Y-%m-%d %H:%M},{rr['om_ghi']:.0f},{rr['om_cloud']:.0f},{rr['om_temp']:.1f},"
+                     + ("" if pd.isna(ws) else f"{ws:.2f}"))
+    export["sample"] = "\n".join(lines)
+    export["sample_actual_kw_per_kw"] = sample["pv_kwh_per_kw"].round(4).tolist()
+    blob = json.dumps(export, separators=(",", ":"))
+    page = (ROOT / "web/index.html").read_text(encoding="utf-8")
+    tag_a, tag_b = '<script id="pmodel" type="application/json">', "</script>"
+    if tag_a in page:
+        i = page.index(tag_a); j = page.index(tag_b, i)
+        page = page[:i] + tag_a + blob + page[j:]
+    else:
+        page = page.replace('<script id="data" type="application/json">', tag_a + blob + tag_b + "\n" +
+                            '<script id="data" type="application/json">', 1)
+    (ROOT / "web/index.html").write_text(page, encoding="utf-8")
+    report.append(show("Saved", f"model JSON ({len(blob) // 1024} KB) inside web/index.html"))
+    (OUT / "step4_web_model_report.txt").write_text("".join(report), encoding="utf-8")
+
+
 def plot_step3() -> None:
     """Three panels: violations in a heat event, cost saving in a heat event, peak cut on normal days,
     for each model and planning method."""
@@ -637,7 +751,7 @@ def plot_step3() -> None:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--step", type=int, required=True)
-    {1: step1, 2: step2, 3: step3}[p.parse_args().step]()
+    {1: step1, 2: step2, 3: step3, 4: step4}[p.parse_args().step]()
 
 
 if __name__ == "__main__":

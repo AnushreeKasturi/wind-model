@@ -1,0 +1,10 @@
+
+=== Predict-tab model on 95 test days (20 kW array). Clear-sky factor k = 0.829 ===
+                    MAE (kW)  RMSE (kW)  pinball  raw 10-90% coverage (daylight) %  calibrated 80% coverage (daylight) %
+inputs                                                                                                                  
+irradiance + cloud     0.757      1.547    0.268                            45.976                                80.137
+irradiance             0.767      1.585    0.274                            45.377                                80.137
+cloud                  0.769      1.606    0.277                            43.322                                80.137
+
+=== Saved ===
+model JSON (45 KB) inside web/index.html
