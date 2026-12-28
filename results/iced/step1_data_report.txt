@@ -1,0 +1,20 @@
+
+=== Daily table ===
+       days        from          to  reporting gaps dropped
+role                                                       
+train  1675  2019-06-01  2023-12-31                      22
+val     182  2024-01-01  2024-06-30                       0
+test    355  2024-07-01  2025-06-20                       0
+
+=== Bengaluru monthly insolation, NASA POWER vs ICED ===
+months               79.000
+correlation           0.844
+NASA higher by %      8.800
+mean ICED kWh/m2    146.600
+mean NASA kWh/m2    158.000
+
+=== Correlation of daily capacity factor with state-average weather (all days) ===
+solar vs sunlight (GHI)                      0.807
+solar vs cloud                              -0.651
+wind vs wind speed at 50 m                   0.913
+wind vs power-curve (speed cubed, capped)    0.915
