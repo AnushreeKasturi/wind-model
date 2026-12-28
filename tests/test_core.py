@@ -181,3 +181,13 @@ def test_web_clear_sky_is_zero_at_night_and_peaks_near_noon():
     c = N.clear_sky_hourly(idx, 12.894, 77.6757, 5.5)
     assert np.all(c[:5] == 0) and np.all(c[20:] == 0)
     assert 11 <= int(np.argmax(c)) <= 12 and 900 < c.max() < 1100
+
+
+def test_iced_conformal_band_covers_validation_and_never_goes_negative():
+    import run_iced as I
+    rng = np.random.default_rng(0)
+    y = rng.uniform(0.1, 0.3, 200)
+    q = np.column_stack([y * 0.95, y, y * 1.05]) + rng.normal(0, 0.03, (200, 1))
+    band = I.conformal(q, y, q)
+    assert np.mean((y >= band[:, 0]) & (y <= band[:, 2])) >= 0.8
+    assert band[:, 0].min() >= 0

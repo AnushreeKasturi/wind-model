@@ -26,7 +26,7 @@ pip install -r requirements.txt
 # put the source files in data/raw/ (see Data), then:
 python run_all.py                  # every step in the right order, about two hours
 python run_all.py run_wind.py 7    # resume from a given step
-python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7, run_dsm 1-4, run_novel 1-4)
+python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7, run_dsm 1-4, run_novel 1-4, run_iced 1-2)
 python -m pytest                   # quick checks of the formulas, no data needed
 python make_graphs.py              # summary graphs from saved results, in results/summary_figures/
 ```
@@ -593,6 +593,46 @@ The [live page](https://anushreekasturi.github.io/wind-model/web/#predict) has a
 ### Related work and what is new
 
 TimeXer has been applied to solar forecasting before, and so have physics-guided transformers, conformal calibration of solar ranges, conformal ranges in scheduling, and training forecasts on scheduling cost (for single-number forecasts). What this project adds is letting the scheduler measure the cost of over- and under-forecasting, including the surprises the planner expects, and turning it into the percentile each hour's forecast should aim at. A short literature search found no paper doing this. A full search is still needed before claiming it.
+
+## Karnataka generation from weather (ICED data)
+
+`run_iced.py` predicts **Karnataka's daily solar and wind generation** from the day's weather. It is trained and tested on official data from the [India Climate & Energy Dashboard](https://iced.niti.gov.in) (NITI Aayog).
+
+**Data** (in `data/iced/`, not committed):
+- **From ICED:**
+  - daily generation by source for Karnataka (CEA, MU), 20 Jun 2019 – 20 Jun 2025;
+  - monthly installed solar and wind capacity;
+  - Bengaluru monthly solar insolation (ISRO VEDAS).
+- **Daily weather from [NASA POWER](https://power.larc.nasa.gov):** ICED's sunlight data is monthly and it has no daily wind, so the daily weather comes from NASA POWER at the main solar areas (Pavagada, Raichur, Kalaburagi, Vijayapura, Bengaluru) and wind areas (Chitradurga, Gadag, Davanagere, Koppal, Belagavi, Bagalkot). It matches ICED's monthly insolation at Bengaluru with r = 0.84, about 9% higher on average.
+- **Target:** the daily capacity factor (generation ÷ installed capacity × 24 h), so new plants are not mistaken for better weather.
+- **Split by time:**
+  - train: Jun 2019 – Dec 2023;
+  - validation: Jan – Jun 2024 (early stopping and the 80% calibration);
+  - **test: Jul 2024 – Jun 2025**, never seen in training.
+
+![Data check](results/iced/figures/step1_iced_data.png)
+
+**Results on the test year** (355 days):
+
+| Model | Solar R² | Solar daily error | Wind R² | Wind daily error |
+| --- | --- | --- | --- | --- |
+| Same month in past years (no weather) | 0.33 | 12.8% | 0.50 | 40.2% |
+| Linear physics (2 weather inputs) | 0.79 | 8.0% | 0.77 | 27.2% |
+| XGBoost quantile, weather only | 0.85 | 6.4% | 0.85 | 20.5% |
+| Physics-guided quantile net, weather only | 0.84 | 6.6% | 0.87 | 18.9% |
+| XGBoost quantile, + last 30 days' actuals | **0.90** | **5.3%** | 0.91 | 16.4% |
+| **Physics-guided quantile net, + last 30 days' actuals** | 0.89 | 5.6% | **0.92** | **15.8%** |
+
+- **Daily error** is the mean absolute error as a % of the mean day (41.9 MU solar, 28.5 MU wind).
+- **Monthly totals** with the 30-day correction: within 2.2–2.6% (solar) and 6.2–7.4% (wind).
+- **Physics-guided quantile net:** the same idea as the novel model above. It predicts ordered percentiles as a fraction of a physics cap: clear-sky sunlight for solar, a capped speed-cubed power curve for wind.
+- **Why the 30-day correction:** since 2023 the plants produce less for the same weather, especially wind, probably because new capacity is counted before it runs fully and because of curtailment. Weather alone cannot see this, so every weather-only model predicts too high (+1.5 to +4 MU/day). Scaling each forecast by actual ÷ predicted over the previous 30 days removes the bias. Only days before the forecast day are used.
+- **Ranges:** the calibrated 80% range covers 78–79% of test days.
+- **Risk-aware value** (the 10th percentile rule from step 3): actual generation fell below it on about 11% of days.
+
+![Test year](results/iced/figures/step2_iced_test_year.png)
+
+Run: `python run_iced.py --step 1` and then `--step 2`. Reports are in `results/iced/`.
 
 ## Next steps
 

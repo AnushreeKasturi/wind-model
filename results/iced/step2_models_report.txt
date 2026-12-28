@@ -1,0 +1,30 @@
+
+=== Solar: test 1 Jul 2024 - 20 Jun 2025 (355 days, mean 41.9 MU/day) ===
+                                                             MAE (MU/day)  RMSE (MU/day)     R2  error % of mean  bias (MU/day)  80% band covers %  band width (MU)  risk-aware: days actual below it %
+Same month last years (no weather)                                  5.354          7.497  0.327           12.783          2.612                NaN              NaN                                 NaN
+Linear physics (2 weather inputs)                                   3.349          4.231  0.786            7.996          1.354                NaN              NaN                                 NaN
+XGBoost quantile, weather only                                      2.683          3.495  0.854            6.406          1.862             78.310            7.983                                 6.8
+XGBoost quantile, + last 30 days' actuals                           2.231          2.920  0.898            5.326          0.070             78.592            7.073                                11.8
+Physics-guided quantile net (ours), weather only                    2.747          3.632  0.842            6.559          1.502             75.493            7.320                                14.4
+Physics-guided quantile net (ours), + last 30 days' actuals         2.354          3.106  0.885            5.620          0.104             79.437            7.615                                10.7
+
+=== Solar: error in each month's total (mean %, test months) ===
+XGBoost quantile, weather only                                 4.58
+XGBoost quantile, + last 30 days' actuals                      2.21
+Physics-guided quantile net (ours), weather only               4.11
+Physics-guided quantile net (ours), + last 30 days' actuals    2.56
+
+=== Wind: test 1 Jul 2024 - 20 Jun 2025 (355 days, mean 28.5 MU/day) ===
+                                                             MAE (MU/day)  RMSE (MU/day)     R2  error % of mean  bias (MU/day)  80% band covers %  band width (MU)  risk-aware: days actual below it %
+Same month last years (no weather)                                 11.473         14.930  0.499           40.204          2.115                NaN              NaN                                 NaN
+Linear physics (2 weather inputs)                                   7.759         10.137  0.769           27.188          5.776                NaN              NaN                                 NaN
+XGBoost quantile, weather only                                      5.860          8.068  0.854           20.535          4.233             66.197           15.563                                18.9
+XGBoost quantile, + last 30 days' actuals                           4.667          6.187  0.914           16.355         -0.363             78.592           15.523                                11.5
+Physics-guided quantile net (ours), weather only                    5.392          7.494  0.874           18.896          3.325             72.958           15.264                                20.3
+Physics-guided quantile net (ours), + last 30 days' actuals         4.501          6.017  0.919           15.773         -0.406             77.746           14.049                                11.5
+
+=== Wind: error in each month's total (mean %, test months) ===
+XGBoost quantile, weather only                                 19.60
+XGBoost quantile, + last 30 days' actuals                       7.37
+Physics-guided quantile net (ours), weather only               15.85
+Physics-guided quantile net (ours), + last 30 days' actuals     6.21

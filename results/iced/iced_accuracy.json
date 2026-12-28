@@ -1,0 +1,134 @@
+{
+  "solar": {
+    "daily": {
+      "Same month last years (no weather)": {
+        "MAE (MU/day)": 5.354,
+        "RMSE (MU/day)": 7.497,
+        "R2": 0.327,
+        "error % of mean": 12.783,
+        "bias (MU/day)": 2.612
+      },
+      "Linear physics (2 weather inputs)": {
+        "MAE (MU/day)": 3.349,
+        "RMSE (MU/day)": 4.231,
+        "R2": 0.786,
+        "error % of mean": 7.996,
+        "bias (MU/day)": 1.354
+      },
+      "XGBoost quantile, weather only": {
+        "MAE (MU/day)": 2.683,
+        "RMSE (MU/day)": 3.495,
+        "R2": 0.854,
+        "error % of mean": 6.406,
+        "bias (MU/day)": 1.862,
+        "80% band covers %": 78.31,
+        "band width (MU)": 7.983,
+        "risk-aware: days actual below it %": 6.8
+      },
+      "XGBoost quantile, + last 30 days' actuals": {
+        "MAE (MU/day)": 2.231,
+        "RMSE (MU/day)": 2.92,
+        "R2": 0.898,
+        "error % of mean": 5.326,
+        "bias (MU/day)": 0.07,
+        "80% band covers %": 78.592,
+        "band width (MU)": 7.073,
+        "risk-aware: days actual below it %": 11.8
+      },
+      "Physics-guided quantile net (ours), weather only": {
+        "MAE (MU/day)": 2.747,
+        "RMSE (MU/day)": 3.632,
+        "R2": 0.842,
+        "error % of mean": 6.559,
+        "bias (MU/day)": 1.502,
+        "80% band covers %": 75.493,
+        "band width (MU)": 7.32,
+        "risk-aware: days actual below it %": 14.4
+      },
+      "Physics-guided quantile net (ours), + last 30 days' actuals": {
+        "MAE (MU/day)": 2.354,
+        "RMSE (MU/day)": 3.106,
+        "R2": 0.885,
+        "error % of mean": 5.62,
+        "bias (MU/day)": 0.104,
+        "80% band covers %": 79.437,
+        "band width (MU)": 7.615,
+        "risk-aware: days actual below it %": 10.7
+      }
+    },
+    "monthly_total_error_%": {
+      "XGBoost quantile, weather only": 4.58,
+      "XGBoost quantile, + last 30 days' actuals": 2.21,
+      "Physics-guided quantile net (ours), weather only": 4.11,
+      "Physics-guided quantile net (ours), + last 30 days' actuals": 2.56
+    },
+    "test_days": 355,
+    "mean_mu": 41.89
+  },
+  "wind": {
+    "daily": {
+      "Same month last years (no weather)": {
+        "MAE (MU/day)": 11.473,
+        "RMSE (MU/day)": 14.93,
+        "R2": 0.499,
+        "error % of mean": 40.204,
+        "bias (MU/day)": 2.115
+      },
+      "Linear physics (2 weather inputs)": {
+        "MAE (MU/day)": 7.759,
+        "RMSE (MU/day)": 10.137,
+        "R2": 0.769,
+        "error % of mean": 27.188,
+        "bias (MU/day)": 5.776
+      },
+      "XGBoost quantile, weather only": {
+        "MAE (MU/day)": 5.86,
+        "RMSE (MU/day)": 8.068,
+        "R2": 0.854,
+        "error % of mean": 20.535,
+        "bias (MU/day)": 4.233,
+        "80% band covers %": 66.197,
+        "band width (MU)": 15.563,
+        "risk-aware: days actual below it %": 18.9
+      },
+      "XGBoost quantile, + last 30 days' actuals": {
+        "MAE (MU/day)": 4.667,
+        "RMSE (MU/day)": 6.187,
+        "R2": 0.914,
+        "error % of mean": 16.355,
+        "bias (MU/day)": -0.363,
+        "80% band covers %": 78.592,
+        "band width (MU)": 15.523,
+        "risk-aware: days actual below it %": 11.5
+      },
+      "Physics-guided quantile net (ours), weather only": {
+        "MAE (MU/day)": 5.392,
+        "RMSE (MU/day)": 7.494,
+        "R2": 0.874,
+        "error % of mean": 18.896,
+        "bias (MU/day)": 3.325,
+        "80% band covers %": 72.958,
+        "band width (MU)": 15.264,
+        "risk-aware: days actual below it %": 20.3
+      },
+      "Physics-guided quantile net (ours), + last 30 days' actuals": {
+        "MAE (MU/day)": 4.501,
+        "RMSE (MU/day)": 6.017,
+        "R2": 0.919,
+        "error % of mean": 15.773,
+        "bias (MU/day)": -0.406,
+        "80% band covers %": 77.746,
+        "band width (MU)": 14.049,
+        "risk-aware: days actual below it %": 11.5
+      }
+    },
+    "monthly_total_error_%": {
+      "XGBoost quantile, weather only": 19.6,
+      "XGBoost quantile, + last 30 days' actuals": 7.37,
+      "Physics-guided quantile net (ours), weather only": 15.85,
+      "Physics-guided quantile net (ours), + last 30 days' actuals": 6.21
+    },
+    "test_days": 355,
+    "mean_mu": 28.54
+  }
+}
