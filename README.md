@@ -26,7 +26,7 @@ pip install -r requirements.txt
 # put the source files in data/raw/ (see Data), then:
 python run_all.py                  # every step in the right order, about two hours
 python run_all.py run_wind.py 7    # resume from a given step
-python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7, run_dsm 1-4, run_novel 1-4, run_iced 1-2)
+python run_wind.py --step 5        # or run one step (run_wind 1-14, run_solar 1-7, run_combined 1-7, run_dsm 1-4, run_novel 1-4, run_iced 1-3)
 python -m pytest                   # quick checks of the formulas, no data needed
 python make_graphs.py              # summary graphs from saved results, in results/summary_figures/
 ```
@@ -632,7 +632,17 @@ TimeXer has been applied to solar forecasting before, and so have physics-guided
 
 ![Test year](results/iced/figures/step2_iced_test_year.png)
 
-Run: `python run_iced.py --step 1` and then `--step 2`. Reports are in `results/iced/`.
+**Fresh check on later months.** ICED has only monthly totals after 20 Jun 2025.
+- **Setup:** step 3 retrains on all known days, predicts every day from Jul 2025 to Nov 2026 using NASA POWER weather, and sums the days into months.
+- **Wind:** with the previous month's actual, monthly accuracy is 85.9% (R² 0.91).
+- **Solar:** 86.4%, or 92.6% without two months that look like reporting spikes (Sep and Dec 2025, about 50% above what the weather allows).
+- **Weather-only forecasts come out too low (−14% solar, −31% wind),** for two reasons:
+  - the capacity added after June 2025 is not in the download;
+  - the monthly report counts more wind than the daily report the model learned from.
+
+![Fresh check](results/iced/figures/step3_iced_fresh_check.png)
+
+Run: `python run_iced.py --step 1`, then `--step 2` and `--step 3`. Reports are in `results/iced/`.
 
 ## Next steps
 
