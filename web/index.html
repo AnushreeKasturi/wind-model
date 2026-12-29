@@ -1011,7 +1011,7 @@ $('bSeason').addEventListener('change', drawDay);
 // ---------------------------------------------------------------- Predict tab
 const PM = JSON.parse(document.getElementById('pmodel').textContent);
 const PCOLS = ['time', 'ghi', 'cloud', 'temp', 'wind'];
-const PFIND = {time: /time|date|stamp/i, ghi: /ghi|irrad|shortwave|radiation|solar|global|sw_?down/i,
+const PFIND = {time: /time|date|stamp/i, ghi: /ghi|irrad|shortwave|radiation|solar|global|sw_?down|sun|insol|ssrd/i,
                cloud: /cloud/i, temp: /temp|t2m|air_?t/i, wind: /wind.?speed|wspd|^ws$|^wind$|wind_?ms|wind_?m_?s/i};
 let pData = null, pOut = null, pSampleOn = false;
 function pFail(msg) {   // show the problem at the top of the results and clear old numbers so they are not mistaken for new ones
@@ -1045,7 +1045,7 @@ function pTime(s) {
 function pFill(head) {
   PCOLS.forEach(k => {
     const sel = $('pc-' + k);
-    const guess = head.findIndex(h => PFIND[k].test(h) && !(k === 'wind' && /dir|gust/i.test(h)) && !(k === 'ghi' && /cloud/i.test(h)));
+    const guess = head.findIndex(h => PFIND[k].test(h) && !(k === 'wind' && /dir|gust/i.test(h)) && !(k === 'ghi' && /cloud|sunrise|sunset|duration|hours/i.test(h)));
     sel.innerHTML = (k === 'time' ? '' : '<option value="-1">none</option>') +
       head.map((h, i) => `<option value="${i}">${h.replace(/</g, '&lt;')}</option>`).join('');
     sel.value = String(guess >= 0 ? guess : (k === 'time' ? 0 : -1));
