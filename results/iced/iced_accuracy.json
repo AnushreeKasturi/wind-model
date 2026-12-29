@@ -130,5 +130,55 @@
     },
     "test_days": 355,
     "mean_mu": 28.54
+  },
+  "fresh_monthly_check": {
+    "solar | XGBoost quantile, weather only": {
+      "mean error %": 15.1,
+      "bias %": -12.6,
+      "months within 10%": "6 of 17",
+      "R2 over months": -0.23
+    },
+    "solar | XGBoost quantile, + last month's actual": {
+      "mean error %": 12.6,
+      "bias %": 0.9,
+      "months within 10%": "10 of 17",
+      "R2 over months": -0.05
+    },
+    "solar | Physics-guided quantile net (ours), weather only": {
+      "mean error %": 15.8,
+      "bias %": -14.4,
+      "months within 10%": "7 of 17",
+      "R2 over months": -0.46
+    },
+    "solar | Physics-guided quantile net (ours), + last month's actual": {
+      "mean error %": 13.6,
+      "bias %": 1.3,
+      "months within 10%": "11 of 17",
+      "R2 over months": -0.22
+    },
+    "wind | XGBoost quantile, weather only": {
+      "mean error %": 32.4,
+      "bias %": -32.4,
+      "months within 10%": "0 of 17",
+      "R2 over months": 0.45
+    },
+    "wind | XGBoost quantile, + last month's actual": {
+      "mean error %": 12.3,
+      "bias %": -4.1,
+      "months within 10%": "7 of 17",
+      "R2 over months": 0.92
+    },
+    "wind | Physics-guided quantile net (ours), weather only": {
+      "mean error %": 31.2,
+      "bias %": -31.2,
+      "months within 10%": "0 of 17",
+      "R2 over months": 0.52
+    },
+    "wind | Physics-guided quantile net (ours), + last month's actual": {
+      "mean error %": 14.1,
+      "bias %": -4.3,
+      "months within 10%": "6 of 17",
+      "R2 over months": 0.91
+    }
   }
 }

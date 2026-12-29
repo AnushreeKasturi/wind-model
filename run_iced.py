@@ -17,6 +17,7 @@ calibration), test 1 Jul 2024 - 20 Jun 2025 (never seen).
 Steps:
   1  build the daily table, check NASA POWER against ICED's insolation, plot the data
   2  train and test the models for solar and wind, plot, write results/iced/
+  3  fresh check: retrain on all known days, predict Jul 2025 - Nov 2026, compare with ICED's monthly totals
 """
 from __future__ import annotations
 
@@ -51,15 +52,28 @@ def load_generation() -> pd.DataFrame:
 
 
 def load_weather() -> pd.DataFrame:
-    cols = {}
-    for f in sorted((DATA / "nasa_power").glob("*.json")):
-        j = json.loads(f.read_text())
-        name = j["site"]["name"]
-        for var, series in j["properties"]["parameter"].items():
-            s = pd.Series(series, dtype=float)
-            s.index = pd.to_datetime(s.index, format="%Y%m%d")
-            cols[f"{name}_{var}"] = s.where(s > -900)
-    w = pd.DataFrame(cols).interpolate(limit=3).ffill().bfill()
+    cols: dict[str, pd.Series] = {}
+    for folder in ("nasa_power", "nasa_power_2026"):      # 2026 is a later download, used by step 3
+        for f in sorted((DATA / folder).glob("*.json")):
+            j = json.loads(f.read_text())
+            name = j["site"]["name"]
+            for var, series in j["properties"]["parameter"].items():
+                s = pd.Series(series, dtype=float)
+                s.index = pd.to_datetime(s.index, format="%Y%m%d")
+                s = s.where(s > -900)
+                k = f"{name}_{var}"
+                cols[k] = s if k not in cols else cols[k].combine_first(s)
+    w = pd.DataFrame(cols).interpolate(limit=3)
+    # NASA publishes clear-sky sunlight and cloud cover a few months late. Clear-sky sunlight repeats
+    # every year, so a gap takes the same calendar day's mean from other years (cloud too, which is
+    # rougher); the sunlight ratio KT is then recomputed from the measured all-sky sunlight.
+    doy = w.index.dayofyear
+    for c in [c for c in w if c.endswith(("_CLRSKY_SFC_SW_DWN", "_CLOUD_AMT"))]:
+        w[c] = w[c].fillna(w[c].groupby(doy).transform("mean"))
+    for c in [c for c in w if c.endswith("_ALLSKY_KT")]:
+        site = c[: -len("_ALLSKY_KT")]
+        w[c] = w[c].fillna((w[f"{site}_ALLSKY_SFC_SW_DWN"] / w[f"{site}_CLRSKY_SFC_SW_DWN"]).clip(0, 1))
+    w = w.ffill().bfill()
     for kind, sites in (("solar", SOLAR_SITES), ("wind", WIND_SITES)):
         for var in ("ALLSKY_SFC_SW_DWN", "CLRSKY_SFC_SW_DWN", "ALLSKY_KT", "T2M", "T2M_MAX", "PRECTOTCORR",
                     "CLOUD_AMT", "RH2M", "WS10M", "WS50M", "WS50M_MAX"):
@@ -327,10 +341,95 @@ def step2() -> None:
     plt.close(fig)
 
 
+NEW_END = "2026-11-30"
+
+
+def load_monthly_new() -> pd.DataFrame:
+    """ICED's later download: Karnataka MONTHLY generation, Jun 2025 - Nov 2026 (no daily data after
+    20 Jun 2025). Newest file wins."""
+    f = sorted(DATA.glob("Electricity_Power_Generation_*.xlsx"))[-1]
+    x = pd.read_excel(f)
+    x = x[x["State"].notna()].set_index("Parameter").drop(columns="State").T
+    x.index = pd.to_datetime(x.index)
+    x = x.replace("-", np.nan).apply(pd.to_numeric, errors="coerce")
+    return pd.DataFrame({"solar_mu": x.filter(like="Solar").iloc[:, 0], "wind_mu": x.filter(like="Wind").iloc[:, 0]})
+
+
+def step3() -> None:
+    """A fresh check on months no one has looked at: Jul 2025 - Nov 2026."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    d = pd.read_parquet(TABLE)
+    d = d[~d.bad]
+    w = load_weather()
+    tr, va = d[d.index < "2025-01-01"], d[d.index >= "2025-01-01"]      # all known days; Jan-Jun 2025 for early stopping
+    days = w.loc["2025-06-01":NEW_END]
+    cap = d.iloc[-1][["solar_mw", "wind_mw"]]                           # capacity after Jun 2025 is not in the download
+    act = load_monthly_new()
+    months = act.loc["2025-07-01":NEW_END].index
+    report, out, rows = [], {}, {}
+    report.append(show("Fresh check setup", pd.Series({
+        "trained on": f"{d.index.min().date()} - {d.index.max().date()} (all known days)",
+        "predicted": f"every day 1 Jun 2025 - {NEW_END}, summed to months",
+        "checked against": "ICED monthly generation (CEA), Jul 2025 - Nov 2026",
+        "capacity used": f"June 2025 (solar {cap.solar_mw:.0f} MW, wind {cap.wind_mw:.0f} MW): later additions are not in the data"})))
+    for kind in ("solar", "wind"):
+        y = f"{kind}_cf"
+        cols = features(d, kind)
+        to_mu = lambda cf: cf * cap[f"{kind}_mw"] * 24 / 1000
+        preds = {}
+        for name, tag, fn in (("XGBoost quantile", "xgb", lambda: xgb_quantiles(tr, va, days, cols, y)),
+                              ("Physics-guided quantile net (ours)", "pnet", lambda: physics_net(tr, va, days, cols, kind))):
+            _, qt = cached(f"step3_{kind}_{tag}", fn)
+            preds[name] = pd.Series(to_mu(qt[:, 1]), index=days.index).resample("MS").sum()
+        a = act[f"{kind}_mu"]
+        for name, p in preds.items():
+            wo = p.reindex(months)
+            # last month's actuals: scale by actual / predicted of the month before (known by then)
+            ratio = (a / p).shift(1).reindex(months).clip(0.5, 1.5)
+            corr = wo * ratio
+            for ver, v in (("weather only", wo), ("+ last month's actual", corr)):
+                key = f"{name}, {ver}"
+                e = (v - a.reindex(months)) / a.reindex(months) * 100
+                rows[(kind, key)] = {"mean error %": round(float(e.abs().mean()), 1), "bias %": round(float(e.mean()), 1),
+                                     "months within 10%": f"{int((e.abs() <= 10).sum())} of {len(e)}",
+                                     "R2 over months": round(float(1 - ((v - a.reindex(months)) ** 2).sum() / ((a.reindex(months) - a.reindex(months).mean()) ** 2).sum()), 2)}
+                out[(kind, key)] = v
+        out[(kind, "actual")] = a.reindex(months)
+    t = pd.DataFrame(rows).T
+    report.append(show("Fresh check: monthly totals, Jul 2025 - Nov 2026 (17 months)", t))
+    m = pd.DataFrame(out).round(0)
+    m.index = m.index.strftime("%b %Y")
+    report.append(show("Monthly totals (MU)", m[[c for c in m.columns if "XGBoost" not in c[1]]]))
+    (OUT / "step3_fresh_check_report.txt").write_text("".join(report))
+    acc = json.loads((OUT / "iced_accuracy.json").read_text())
+    acc["fresh_monthly_check"] = {f"{k[0]} | {k[1]}": v for k, v in rows.items()}
+    (OUT / "iced_accuracy.json").write_text(json.dumps(acc, indent=2))
+
+    best = "Physics-guided quantile net (ours)"
+    fig, ax = plt.subplots(1, 2, figsize=(15, 4.6))
+    x = np.arange(len(months))
+    for a_, kind, col in ((ax[0], "solar", "#f47230"), (ax[1], "wind", "#2a9d5c")):
+        a_.bar(x - 0.27, out[(kind, "actual")], 0.26, color="#222831", label="Actual (ICED)")
+        a_.bar(x, out[(kind, f"{best}, weather only")], 0.26, color=col, alpha=0.45, label="Predicted, weather only")
+        a_.bar(x + 0.27, out[(kind, f"{best}, + last month's actual")], 0.26, color=col, label="Predicted, + last month's actual")
+        r = rows[(kind, f"{best}, + last month's actual")]
+        a_.set_title(f"Karnataka {kind}: mean monthly error {r['mean error %']}% (with last month's actual)", fontsize=11, loc="left")
+        a_.set_xticks(x, [d_.strftime("%b\n%y") for d_ in months], fontsize=8)
+        a_.set_ylabel("MU per month")
+        a_.spines[["top", "right"]].set_visible(False)
+        a_.legend(frameon=False, fontsize=8, loc="upper left")
+    fig.suptitle("Fresh check on new months (Jul 2025 - Nov 2026): daily predictions from weather, summed to months")
+    fig.tight_layout()
+    fig.savefig(FIG / "step3_iced_fresh_check.png", dpi=130)
+    plt.close(fig)
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--step", type=int, required=True)
-    {1: step1, 2: step2}[p.parse_args().step]()
+    {1: step1, 2: step2, 3: step3}[p.parse_args().step]()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,38 @@
+
+=== Fresh check setup ===
+trained on                  2019-06-20 - 2025-06-20 (all known days)
+predicted          every day 1 Jun 2025 - 2026-11-30, summed to m...
+checked against    ICED monthly generation (CEA), Jul 2025 - Nov ...
+capacity used      June 2025 (solar 9925 MW, wind 7715 MW): later...
+
+=== Fresh check: monthly totals, Jul 2025 - Nov 2026 (17 months) ===
+                                                                mean error % bias % months within 10% R2 over months
+solar XGBoost quantile, weather only                                    15.1  -12.6           6 of 17          -0.23
+      XGBoost quantile, + last month's actual                           12.6    0.9          10 of 17          -0.05
+      Physics-guided quantile net (ours), weather only                  15.8  -14.4           7 of 17          -0.46
+      Physics-guided quantile net (ours), + last month's actual         13.6    1.3          11 of 17          -0.22
+wind  XGBoost quantile, weather only                                    32.4  -32.4           0 of 17           0.45
+      XGBoost quantile, + last month's actual                           12.3   -4.1           7 of 17           0.92
+      Physics-guided quantile net (ours), weather only                  31.2  -31.2           0 of 17           0.52
+      Physics-guided quantile net (ours), + last month's actual         14.1   -4.3           6 of 17           0.91
+
+=== Monthly totals (MU) ===
+                                                    solar                                                                                                               wind                                                                  
+         Physics-guided quantile net (ours), weather only Physics-guided quantile net (ours), + last month's actual  actual Physics-guided quantile net (ours), weather only Physics-guided quantile net (ours), + last month's actual  actual
+Jul 2025                                           1113.0                                                    1056.0  1139.0                                           2429.0                                                    2880.0  3494.0
+Aug 2025                                           1201.0                                                    1228.0  1162.0                                           1599.0                                                    2300.0  1963.0
+Sep 2025                                           1175.0                                                    1138.0  1723.0                                           1146.0                                                    1406.0  1631.0
+Oct 2025                                           1322.0                                                    1938.0  1274.0                                            876.0                                                    1246.0  1174.0
+Nov 2025                                           1365.0                                                    1316.0  1309.0                                            794.0                                                    1065.0   974.0
+Dec 2025                                           1500.0                                                    1438.0  2036.0                                            955.0                                                    1170.0  1203.0
+Jan 2026                                           1482.0                                                    2011.0  1678.0                                            814.0                                                    1025.0  1376.0
+Feb 2026                                           1481.0                                                    1678.0  1696.0                                            685.0                                                    1027.0  1265.0
+Mar 2026                                           1673.0                                                    1915.0  1807.0                                            552.0                                                     828.0   993.0
+Apr 2026                                           1575.0                                                    1701.0  2022.0                                            591.0                                                     886.0  1152.0
+May 2026                                           1561.0                                                    2005.0  2155.0                                           1126.0                                                    1690.0  1765.0
+Jun 2026                                           1406.0                                                    1941.0  1781.0                                           1666.0                                                    2499.0  2651.0
+Jul 2026                                           1166.0                                                    1478.0  1590.0                                           2683.0                                                    4025.0  3653.0
+Aug 2026                                           1239.0                                                    1689.0  1686.0                                           2301.0                                                    3132.0  2965.0
+Sep 2026                                           1273.0                                                    1733.0  1787.0                                           1098.0                                                    1415.0  1612.0
+Oct 2026                                           1691.0                                                    2373.0  1853.0                                            643.0                                                     944.0  1133.0
+Nov 2026                                           1591.0                                                    1743.0  1646.0                                            708.0                                                    1062.0   789.0

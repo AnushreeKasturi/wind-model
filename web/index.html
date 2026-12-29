@@ -34,6 +34,14 @@ button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .hint{font-size:13px;color:var(--mute);margin-top:4px}
 .err{font-size:13px;color:var(--acc);margin-top:4px;min-height:1em}
+.row.one{grid-template-columns:minmax(0,1fr)}
+[hidden]{display:none!important}
+#pStatus{margin:0 0 12px;padding:10px 14px;border-radius:8px;font-size:14px;border:1px solid var(--line);background:var(--panel)}
+#pStatus.bad{border-color:var(--acc);color:var(--acc);font-weight:500}
+#pStatus.flash{animation:pflash .9s ease-out}
+@keyframes pflash{from{background:color-mix(in srgb,var(--acc) 22%,var(--panel))}to{background:var(--panel)}}
+button:disabled{opacity:.55;cursor:default}
+#pChartEmpty{display:grid;place-items:center;height:320px;color:var(--mute);font-size:15px;border:1px dashed var(--line);border-radius:10px;margin-top:20px}
 .read{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .read div{background:var(--panel);padding:14px 16px}
 .read b{display:block;font-weight:700;font-size:clamp(28px,3.4vw,40px);line-height:1.05;font-variant-numeric:tabular-nums}
@@ -414,18 +422,18 @@ ul{margin:0;padding-left:20px;max-width:80ch}li{margin-bottom:6px}
 <label for="pFile">CSV file (one row per time step)</label>
 <input id="pFile" type="file" accept=".csv,.txt,text/csv">
 <label for="pText">or paste it here</label>
-<textarea id="pText" spellcheck="false" placeholder="time,shortwave_radiation_wm2,cloud_cover_pct,temperature_c,wind_speed_ms&#10;2024-11-10 06:00,12,40,19.5,1.8"></textarea>
+<textarea id="pText" spellcheck="false" placeholder="Paste a CSV here, for example:&#10;time,sunlight_wm2,cloud_pct,temp_c,wind_ms&#10;…"></textarea>
 <div class="btns" style="margin-top:8px"><button type="button" id="pGo">Predict</button><button type="button" id="pSample" class="ghost">Use sample (7 test days)</button></div>
 <div class="hint">Needs a time column and sunlight (irradiance, W/m²) or cloud cover (%). Temperature and wind speed are optional. Any time step works; it is averaged to hours.</div>
 </fieldset>
 <fieldset>
 <legend>Columns</legend>
-<div class="row"><div><label for="pc-time">Time</label><select id="pc-time"></select></div>
-<div><label for="pStamp">Time marks the</label><select id="pStamp"><option value="start">start of the step</option><option value="end">end of the step</option></select></div></div>
-<div class="row"><div><label for="pc-ghi">Sunlight (W/m²)</label><select id="pc-ghi"></select></div>
-<div><label for="pc-cloud">Cloud cover (%)</label><select id="pc-cloud"></select></div></div>
-<div class="row"><div><label for="pc-temp">Temperature (°C)</label><select id="pc-temp"></select></div>
-<div><label for="pc-wind">Wind speed (m/s, at the sensor)</label><select id="pc-wind"></select></div></div>
+<div class="row one"><div><label for="pc-time">Time</label><select id="pc-time"></select></div></div>
+<div class="row one"><div><label for="pStamp">Each time marks the</label><select id="pStamp"><option value="start">start of its step</option><option value="end">end of its step</option></select></div></div>
+<div class="row one"><div><label for="pc-ghi">Sunlight (W/m²)</label><select id="pc-ghi"></select></div></div>
+<div class="row one"><div><label for="pc-cloud">Cloud cover (%)</label><select id="pc-cloud"></select></div></div>
+<div class="row one"><div><label for="pc-temp">Temperature (°C)</label><select id="pc-temp"></select></div></div>
+<div class="row one"><div><label for="pc-wind">Wind speed (m/s, at the sensor)</label><select id="pc-wind"></select></div></div>
 </fieldset>
 <fieldset>
 <legend>Site and system</legend>
@@ -435,17 +443,17 @@ ul{margin:0;padding-left:20px;max-width:80ch}li{margin-bottom:6px}
 <div><label for="pKw">Solar panels (kW)</label><input id="pKw" type="number" step="0.1" min="0" value="20"></div></div>
 <div class="hint">Wind uses the turbine, heights and wind shear set on the Wind tab.</div>
 </fieldset>
-<div class="err" id="pErr" role="status"></div>
-<div class="hint" id="pNote"></div>
 </form>
-<div>
+<div id="pRes">
+<div id="pStatus" role="status" aria-live="polite"><span id="pErr"></span><span id="pNote">Click “Use sample” to try it, or add your own weather data.</span></div>
 <div class="read">
 <div class="key"><b id="pTot">–</b><span>solar, median (kWh)</span></div>
 <div><b id="pRange" style="font-size:clamp(22px,2.4vw,30px)">–</b><span>solar, 10–90% (kWh)</span></div>
 <div class="key"><b id="pRisk">–</b><span>solar, risk-aware (kWh)</span></div>
 <div><b id="pWind">–</b><span>wind (kWh)</span></div>
 </div>
-<svg id="pChart" role="img" aria-label="Hourly solar forecast with its range" style="width:100%;height:320px;display:block;margin-top:20px"></svg>
+<div id="pChartEmpty">No forecast yet</div>
+<svg id="pChart" hidden role="img" aria-label="Hourly solar forecast with its range" style="width:100%;height:320px;display:block;margin-top:20px"></svg>
 <div class="legend" id="pLegend"></div>
 <div id="pWindBox" hidden><h2 style="margin-top:16px">Wind (turbine from the Wind tab)</h2>
 <svg id="pWindChart" role="img" aria-label="Hourly wind generation" style="width:100%;height:180px;display:block"></svg></div>
@@ -1006,6 +1014,18 @@ const PCOLS = ['time', 'ghi', 'cloud', 'temp', 'wind'];
 const PFIND = {time: /time|date|stamp/i, ghi: /ghi|irrad|shortwave|radiation|solar|global|sw_?down/i,
                cloud: /cloud/i, temp: /temp|t2m|air_?t/i, wind: /wind.?speed|wspd|^ws$|^wind$|wind_?ms|wind_?m_?s/i};
 let pData = null, pOut = null, pSampleOn = false;
+function pFail(msg) {   // show the problem at the top of the results and clear old numbers so they are not mistaken for new ones
+  pOut = null;
+  $('pErr').textContent = msg; $('pNote').textContent = '';
+  $('pStatus').className = 'bad';
+  ['pTot', 'pRange', 'pRisk', 'pWind'].forEach(id => $(id).textContent = '–');
+  $('pChart').setAttribute('hidden', ''); $('pChartEmpty').hidden = false; $('pChartEmpty').textContent = 'No forecast: see the message above';
+  $('pLegend').innerHTML = ''; $('pWindBox').hidden = true; $('pDays').innerHTML = ''; $('pDl').disabled = true;
+  pReveal();
+}
+function pReveal() {   // on narrow screens the results sit below the form, so bring them into view
+  if (window.matchMedia('(max-width:860px)').matches) $('pStatus').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
 
 function pParse(txt) {
   const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
@@ -1034,7 +1054,7 @@ function pFill(head) {
 function pLoad(txt, sample) {
   pData = pParse(txt);
   pSampleOn = !!sample;
-  if (!pData) { $('pErr').textContent = 'Could not read a header row and at least one data row.'; return; }
+  if (!pData) { pFail('Could not read a header row and at least one data row.'); return; }
   pFill(pData.head);
   pPredict();
 }
@@ -1067,17 +1087,17 @@ function dense(x, W, b, act) {
 const sig = x => 1 / (1 + Math.exp(-x));
 
 function pPredict() {
-  $('pErr').textContent = ''; $('pNote').textContent = '';
-  if (!pData) { $('pErr').textContent = 'Choose a file, paste data or use the sample first.'; return; }
+  $('pErr').textContent = '';
+  if (!pData) { pFail('Choose a file, paste data or use the sample first.'); return; }
   const col = k => +$('pc-' + k).value;
   const lat = +$('pLat').value, lon = +$('pLon').value, tz = +$('pTz').value, kw = +$('pKw').value;
-  if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && Math.abs(tz) <= 14 && kw >= 0)) { $('pErr').textContent = 'Check latitude, longitude, time zone and panel size.'; return; }
+  if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && Math.abs(tz) <= 14 && kw >= 0)) { pFail('Check latitude, longitude, time zone and panel size.'); return; }
   const ci = {}; PCOLS.forEach(k => ci[k] = col(k));
-  if (ci.ghi < 0 && ci.cloud < 0) { $('pErr').textContent = 'Pick a sunlight or a cloud cover column.'; return; }
+  if (ci.ghi < 0 && ci.cloud < 0) { pFail('Could not find a sunlight or cloud cover column. Pick one under Columns, or check the file has a header row.'); return; }
   const num = (r, i) => { if (i < 0) return NaN; const v = parseFloat(String(r[i]).replace(',', '.')); return Number.isFinite(v) ? v : NaN; };
   let recs = pData.rows.map(r => ({t: pTime(r[ci.time] || ''), ghi: num(r, ci.ghi), cloud: num(r, ci.cloud), temp: num(r, ci.temp), wind: num(r, ci.wind)}))
     .filter(r => Number.isFinite(r.t)).sort((a, b) => a.t - b.t);
-  if (recs.length < 1) { $('pErr').textContent = 'No readable times. Use a format like 2024-11-10 06:00 or 10/11/2024 06:00.'; return; }
+  if (recs.length < 1) { pFail('No readable times. Use a format like 2024-11-10 06:00 or 10/11/2024 06:00.'); return; }
   const notes = [];
   const diffs = recs.slice(1).map((r, i) => r.t - recs[i].t).filter(d => d > 0).sort((a, b) => a - b);
   const step = diffs.length ? diffs[Math.floor(diffs.length / 2)] : 36e5;
@@ -1128,13 +1148,17 @@ function pPredict() {
     const risk = lit ? Math.max(q[1] + V.risk_off[d.getUTCHours()] * norm, 0) : 0;
     out.push({t, lo: lo * kw, mid: (lit ? q[1] : 0) * kw, hi: hi * kw, risk: risk * kw, wind: curve && H.wkw.length ? mean(H.wkw) : NaN});
   }
-  if (!out.length) { $('pErr').textContent = 'No hour had the needed values.'; return; }
+  if (!out.length) { pFail('No hour had the needed values.'); return; }
   if (pSampleOn && PM.sample_actual_kw_per_kw.length === out.length) out.forEach((o, i) => o.actual = PM.sample_actual_kw_per_kw[i] * kw);
   notes.unshift(`Using the ${variant} model on ${out.length} hours.`);
-  $('pNote').textContent = notes.join(' ');
+  const span = `${new Date(out[0].t).toISOString().slice(0, 10)} to ${new Date(out[out.length - 1].t).toISOString().slice(0, 10)}`;
+  $('pNote').textContent = `✓ Forecast updated at ${new Date().toLocaleTimeString()} for ${span}. ` + notes.join(' ');
+  $('pStatus').className = ''; void $('pStatus').offsetWidth; $('pStatus').className = 'flash';
+  $('pChart').removeAttribute('hidden'); $('pChartEmpty').hidden = true;
   $('pMae').textContent = fmt(V.mae_kw_20, 2);
   pOut = {rows: out, wind: !!curve};
   pShow();
+  pReveal();
 }
 function pShow() {
   if (!pOut) return;
@@ -1174,6 +1198,14 @@ function pSeries(svg, R, lines, band, H0) {
     R.forEach((r, i) => { if (i && r.t - R[i - 1].t > 36e5) flush(); run.push(r); }); flush();
   }
   lines.forEach(l => { g += `<path d="${seg(l.k)}" fill="none" stroke="${l.c}" stroke-width="${l.w}"${l.dash ? ` stroke-dasharray="${l.dash}"` : ''}/>`; });
+  // an hour with no hour next to it cannot make a line, so draw it as a dot (and its range as a bar)
+  R.forEach((r, i) => {
+    const near = (i && r.t - R[i - 1].t <= 36e5) || (i < R.length - 1 && R[i + 1].t - r.t <= 36e5);
+    if (near) return;
+    const x = xs(r.t + 18e5).toFixed(1);
+    if (band) g += `<line x1="${x}" x2="${x}" y1="${ys(r[band[0]]).toFixed(1)}" y2="${ys(r[band[1]]).toFixed(1)}" stroke="${lines[lines.length > 1 ? lines.length - 2 : 0].c}" stroke-opacity=".3" stroke-width="8"/>`;
+    lines.forEach(l => { if (Number.isFinite(r[l.k])) g += `<circle cx="${x}" cy="${ys(r[l.k]).toFixed(1)}" r="${l.dash ? 3 : 4}" fill="${l.dash ? 'var(--bg)' : l.c}" stroke="${l.c}" stroke-width="1.5"/>`; });
+  });
   const dayMs = 864e5, every = Math.max(1, Math.ceil((t1 - t0) / dayMs / 8));
   for (let t = Math.ceil(t0 / dayMs) * dayMs, i = 0; t < t1; t += dayMs, i++) {
     if (i % every) continue;
@@ -1199,15 +1231,26 @@ function pChartDraw() {
   $('pWindBox').hidden = !pOut.wind;
   if (pOut.wind) pSeries($('pWindChart'), R, [{k: 'wind', c: 'var(--mute)', w: 1.6}], null, 180);
 }
+function pBusy(btn, fn) {   // show the click registered, then run after the browser has painted
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Working…';
+  setTimeout(() => { try { fn(); } catch (e) { pFail('Something went wrong: ' + e.message); } btn.disabled = false; btn.textContent = label; }, 30);
+}
 $('pFile').addEventListener('change', e => {
   const f = e.target.files[0];
   if (!f) return;
   const rd = new FileReader();
-  rd.onload = () => { $('pText').value = String(rd.result).slice(0, 200000); pLoad(String(rd.result)); };
+  rd.onload = () => { const txt = String(rd.result); $('pText').value = txt.slice(0, 200000); pLoad(txt, false); if (pData) pData.src = $('pText').value; e.target.value = ''; };
+  rd.onerror = () => pFail('Could not read that file.');
   rd.readAsText(f);
 });
-$('pGo').addEventListener('click', () => { const txt = $('pText').value; if (txt.trim() && (!pData || txt !== pData.src)) { pLoad(txt); if (pData) pData.src = txt; } else pPredict(); });
-$('pSample').addEventListener('click', () => { $('pText').value = PM.sample; pLoad(PM.sample, true); pData.src = PM.sample; });
+$('pGo').addEventListener('click', () => pBusy($('pGo'), () => {
+  const txt = $('pText').value;
+  if (!txt.trim()) { pFail('Add weather data first: choose a file, paste it in the box, or click “Use sample”.'); return; }
+  if (!pData || txt !== pData.src) { pLoad(txt, txt === PM.sample); if (pData) pData.src = txt; }
+  else pPredict();
+}));
+$('pSample').addEventListener('click', () => pBusy($('pSample'), () => { $('pText').value = PM.sample; pLoad(PM.sample, true); if (pData) pData.src = PM.sample; }));
 ['pc-time', 'pc-ghi', 'pc-cloud', 'pc-temp', 'pc-wind', 'pStamp', 'pLat', 'pLon', 'pTz', 'pKw'].forEach(id => $(id).addEventListener('change', pPredict));
 $('pDl').addEventListener('click', () => {
   if (!pOut) return;
@@ -1231,6 +1274,7 @@ function showTab(t, focus) {
     if (on && focus) b.focus();
   });
   run2();
+  if (t === 'predict' && !pData && !pOut) { $('pText').value = PM.sample; pLoad(PM.sample, true); if (pData) pData.src = PM.sample; }
   pChartDraw();
 }
 function goTab(t, focus) {
